@@ -217,7 +217,7 @@
   <p><strong>参照</strong>：<a href="design/1-execution.html#clock">D1 1.10</a>、<a href="design/2-events.html#injection">D2 2.8</a>、<a href="design/4-components.html#channel">D4 4.3</a>、<a href="design/5-decision.html#special">D5 5.4</a>、<a href="design/6-llm.html#inbox">D6 6.5</a></p>
   <ul class="tasks">
     <li><input type="checkbox" disabled checked>エンジンの時計の待ち（イベントの時刻までの待ちと、<code>RunUntilAsync</code> の最後の時刻までの待ち）を、コマンドで起きるようにする（J-157）。D1 1.4 の手順2と4に合わせ、先頭を取り出す前に待ち、コマンドで起きたら手順1に戻る</li>
-    <li><input type="checkbox" disabled>コンソールのチャンネルの受け取り：標準入力の行（メンション、DM、フォロー）を、到着のイベントとして投入する。書式はこの PR で決め、<code>vivace run</code> の起動時に出す</li>
+    <li><input type="checkbox" disabled checked>コンソールのチャンネルの受け取り：標準入力の行（メンション、DM、フォロー）を、到着のイベントとして投入する。書式はこの PR で決め、<code>vivace run</code> の起動時に出す</li>
     <li><input type="checkbox" disabled>副行動に「スマホを開く（受信箱を見る）」を足す</li>
     <li><input type="checkbox" disabled><code>InboxHandler</code> の最小版：Message には返信を、Follow にはフォローバックを返す。結果は <code>inbox.handled</code></li>
     <li><input type="checkbox" disabled><code>IChannel</code> に返信とフォローを足す</li>

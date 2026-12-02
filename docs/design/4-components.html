@@ -184,6 +184,7 @@ public abstract record SendResult
     <li>送信の再試行は、<code>SurelyNotSent</code> が真のとき（接続できなかった、など）だけ、配信役が短い間隔で 3 回まで行う。届いたかわからない失敗は、再試行せずに失敗にする（二重投稿より欠けるほうがまし。VISION 10章）</li>
     <li>アカウントとトークンの対応は、チャンネルの設定として、ホストからチャンネルの実装に渡す。コアは知らない</li>
     <li>このチャンネルにつながるペルソナは、<code>engine.View</code> から引く（ペルソナ定義の <code>channels</code> に、このチャンネルの種類があるインスタンス）</li>
+    <li>コンソールチャンネル（<code>vivace run</code> の標準入力）は、1行を1件の到着として投入する。書式は「種類 ペルソナ 送り主 [本文]」（種類は <code>mention</code>、<code>dm</code>、<code>follow</code>。J-198）。時刻は投入したときの時計の時刻、発生元はこのチャンネル。書式が通らない行と、拒否された投入は、理由を1行書いて続ける</li>
   </ul>
 </section>
 

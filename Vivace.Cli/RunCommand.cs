@@ -49,7 +49,8 @@ public static class RunCommand
                 Console.Out,
                 ct,
                 llmFactory: output => LlmSetup.Create(Environment.GetEnvironmentVariable, output),
-                open: path is null ? null : token => OpenSqliteAsync(path, token));
+                open: path is null ? null : token => OpenSqliteAsync(path, token),
+                input: Console.In);
         });
         return command;
     }
@@ -139,6 +140,7 @@ public static class RunCommand
     /// <param name="llm">文面を作る LLM。省略すると llmFactory を使う。</param>
     /// <param name="llmFactory">定義の検証が通ったあとに LLM を作る関数。</param>
     /// <param name="errors">LLM の失敗を書く先。省略するとエラーの出力（Console.Error）。</param>
+    /// <param name="input">コンソールの入力（1行1件の到着）。省略すると読まない。読むときは起動時に書式を1行書く。</param>
     internal static async Task<int> RunAsync(
         string dir,
         Func<DateTimeOffset?, IClock> clockFor,
@@ -152,7 +154,8 @@ public static class RunCommand
         TextWriter? channelOutput = null,
         ILlmClient? llm = null,
         Func<TextWriter, ILlmClient?>? llmFactory = null,
-        TextWriter? errors = null)
+        TextWriter? errors = null,
+        TextReader? input = null)
     {
         output = TextWriter.Synchronized(output);
         channelOutput = TextWriter.Synchronized(channelOutput ?? output);
@@ -168,6 +171,11 @@ public static class RunCommand
         }
 
         WorldSetup.WriteHolidayNotices(definitions, output);
+        if (input is not null)
+        {
+            output.WriteLine(ConsoleInputParser.Usage);
+        }
+
         var client = llm ?? llmFactory?.Invoke(output);
 
         var storage = open is null ? new InMemoryStorage() : await open(ct);
@@ -204,6 +212,11 @@ public static class RunCommand
             var started = resumed || await WorldSetup.InjectAsync(engine, definitions, seed ?? Scenario.WorldSeed, null, output, run.Token);
             if (started)
             {
+                if (input is not null)
+                {
+                    _ = ConsoleInputReader.ReadAsync(input, engine, output, run.Token);
+                }
+
                 await engine.RunUntilAsync(until ?? DateTimeOffset.MaxValue, run.Token);
             }
             else
@@ -221,6 +234,7 @@ public static class RunCommand
         }
         finally
         {
+            run.Cancel();
             await engine.DisposeAsync();
         }
 
