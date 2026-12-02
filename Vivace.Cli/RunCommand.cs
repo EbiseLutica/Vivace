@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Text;
 using Vivace.Core;
 using Vivace.Core.Definitions;
 using Vivace.Core.Definitions.Model;
@@ -50,10 +51,16 @@ public static class RunCommand
                 ct,
                 llmFactory: output => LlmSetup.Create(Environment.GetEnvironmentVariable, output),
                 open: path is null ? null : token => OpenSqliteAsync(path, token),
-                input: Console.In);
+                input: OpenConsoleInput());
         });
         return command;
     }
+
+    /// <summary>
+    /// コンソールの入力。リダイレクトされていれば UTF-8 で読む（パイプの文字コードは、コンソールの入力の code page に従わないため）。端末なら Console.In。
+    /// </summary>
+    private static TextReader OpenConsoleInput() =>
+        Console.IsInputRedirected ? new StreamReader(Console.OpenStandardInput(), Encoding.UTF8) : Console.In;
 
     /// <summary>
     /// 倍率から時計を作る。1 は実時間の時計、それ以外は倍速の時計。開始は、実時間のいまと、記録の最後に適用した時刻の遅いほう（記録が先に進んでいたら、時刻が戻らないように）。
