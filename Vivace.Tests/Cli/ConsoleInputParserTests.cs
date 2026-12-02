@@ -51,6 +51,26 @@ public class ConsoleInputParserTests
         Assert.Null(payload.Item.Text);
     }
 
+    /// <summary>送り主のあとに空白（スペースとタブ）だけがあるフォローは、本文がないものとして受け付ける。</summary>
+    [Theory]
+    [InlineData("follow taro hanako ")]
+    [InlineData("follow taro hanako   ")]
+    [InlineData("follow taro hanako\t")]
+    public void FollowWithOnlyTrailingWhitespaceHasNoText(string line)
+    {
+        var payload = Payload(Accepted(line));
+
+        Assert.Equal(InboxKind.Follow, payload.Item.Kind);
+        Assert.Null(payload.Item.Text);
+    }
+
+    /// <summary>メンションは、送り主のあとが空白（タブを含む）だけなら、本文がないと拒否する。</summary>
+    [Fact]
+    public void MentionWithOnlyTrailingTabIsInvalid()
+    {
+        Assert.Equal("本文がない", ConsoleInputParser.Parse("mention taro hanako\t").Error);
+    }
+
     /// <summary>本文は、送り主のあとの空白を除いた残りすべてになる（途中の空白は残す）。末尾の空白は含めない。</summary>
     [Fact]
     public void BodyKeepsInnerSpacesAndDropsTrailingSpaces()

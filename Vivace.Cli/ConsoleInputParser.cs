@@ -32,7 +32,7 @@ public static partial class ConsoleInputParser
 
         var kind = match.Groups["kind"].Value;
         var sender = match.Groups["sender"].Value;
-        var body = match.Groups["body"].Success ? match.Groups["body"].Value : null;
+        var body = match.Groups["body"].Value is { Length: > 0 } text ? text : null;
         var shape = KindShape(kind);
         if (shape is null)
         {
