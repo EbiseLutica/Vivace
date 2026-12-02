@@ -137,6 +137,27 @@ public class EventLineFormatterTests
         Assert.Equal("11-02 07:00 太郎が太郎の部屋に現れた", Format(Logged(At(22, 0), EventTypes.PersonaCreated, created, null, null), all: true));
     }
 
+    /// <summary>
+    /// 到着は、既定では出さず、--all でペルソナの時刻の文になる。フォローは本文を持たず、送り主がフォローした文になる。
+    /// </summary>
+    [Fact]
+    public void ArrivalsAreShownOnlyWithAll()
+    {
+        var mention = new NotificationArrivedPayload(new PersonaDefId("taro"), Inbox(InboxKind.Message, "mention", "こんにちは"));
+        var follow = new NotificationArrivedPayload(new PersonaDefId("taro"), Inbox(InboxKind.Follow, "follow", null));
+
+        Assert.Null(Format(Logged(At(22, 0), EventTypes.NotificationArrived, mention, null, null)));
+        Assert.Equal("11-02 07:00 太郎にメンションが届いた（花子: こんにちは）", Format(Logged(At(22, 0), EventTypes.NotificationArrived, mention, null, null), all: true));
+        Assert.Equal("11-02 07:00 太郎を花子がフォローした", Format(Logged(At(22, 0), EventTypes.NotificationArrived, follow, null, null), all: true));
+    }
+
+    /// <summary>到着の受信箱のアイテム。送り主は花子。</summary>
+    /// <param name="kind">大分類。</param>
+    /// <param name="channelType">チャンネル独自の種類。</param>
+    /// <param name="text">本文。</param>
+    private static InboxItem Inbox(InboxKind kind, string channelType, string? text) =>
+        new(0, "console", kind, channelType, new Sender("u1", "花子", null), Audience.Public, null, text, [], [], null, null, null, default);
+
     /// <summary>人もワールドもない記録は、括弧のイベントタイプだけ。そのときの時刻は UTC。</summary>
     [Fact]
     public void EventWithoutPersonaOrWorldShowsTypeOnly()
