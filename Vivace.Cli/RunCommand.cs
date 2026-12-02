@@ -94,6 +94,7 @@ public static class RunCommand
     /// <param name="llmFactory">定義の検証が通ったあとに LLM を作る関数。</param>
     /// <param name="errors">LLM の失敗を書く先。省略するとエラーの出力（Console.Error）。</param>
     /// <param name="storage">保存先。省略するとメモリ（InMemoryStorage）。</param>
+    /// <param name="input">コンソールの入力。省略すると読まない。</param>
     internal static Task<int> RunAsync(
         string dir,
         IClock clock,
@@ -107,7 +108,8 @@ public static class RunCommand
         ILlmClient? llm = null,
         Func<TextWriter, ILlmClient?>? llmFactory = null,
         TextWriter? errors = null,
-        IStorage? storage = null) =>
+        IStorage? storage = null,
+        TextReader? input = null) =>
         RunAsync(
             dir,
             _ => clock,
@@ -121,7 +123,8 @@ public static class RunCommand
             channelOutput,
             llm,
             llmFactory,
-            errors);
+            errors,
+            input);
 
     /// <summary>
     /// 定義を読み、保存先を開き、記録の最後の時刻から時計を決めて回す。until まで（既定は Ctrl+C まで）流れる出力を書き、止めたら件数を書く。
@@ -214,7 +217,7 @@ public static class RunCommand
             {
                 if (input is not null)
                 {
-                    _ = ConsoleInputReader.ReadAsync(input, engine, output, run.Token);
+                    _ = Task.Run(() => ConsoleInputReader.ReadAsync(input, engine, output, run.Token));
                 }
 
                 await engine.RunUntilAsync(until ?? DateTimeOffset.MaxValue, run.Token);
