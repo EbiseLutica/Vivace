@@ -426,17 +426,52 @@ public sealed class SimEngine : IAsyncDisposable
 
             if (head is null || head.Time > until)
             {
-                break;
+                if (await WaitClockAsync(until, ct))
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            if (!await WaitClockAsync(head.Time, ct))
+            {
+                continue;
             }
 
             _queue.Dequeue();
             await ApplyAsync(head, ct);
         }
+    }
 
-        if (_clock.UtcNow < until)
+    /// <summary>
+    /// 時計で t まで待つ。待っている間に投入のコマンドが届いたら、待ちをやめる。t まで待ち終えても、コマンドが届いていたら同じく待ちをやめる。
+    /// 待ちをやめたときは false を返し、呼び出し側はループの先頭に戻ってコマンドを取り込む。
+    /// </summary>
+    /// <param name="t">待つ先の時刻。</param>
+    /// <param name="ct">キャンセル。</param>
+    private async Task<bool> WaitClockAsync(DateTimeOffset t, CancellationToken ct)
+    {
+        _commandWait ??= _commands.Reader.WaitToReadAsync(CancellationToken.None).AsTask();
+        using var wake = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var clock = _clock.WaitUntilAsync(t, wake.Token).AsTask();
+        await Task.WhenAny(clock, _commandWait);
+        wake.Cancel();
+        try
         {
-            await _clock.WaitUntilAsync(until, ct);
+            await clock;
         }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+        }
+
+        var arrived = _commandWait.IsCompleted;
+        if (arrived)
+        {
+            _commandWait = null;
+        }
+
+        return !arrived;
     }
 
     /// <summary>
@@ -597,7 +632,6 @@ public sealed class SimEngine : IAsyncDisposable
     private async Task ApplyAsync(SimEvent ev, CancellationToken ct)
     {
         var previous = _state.Cursor.Time;
-        await _clock.WaitUntilAsync(ev.Time, ct);
         var result = _applier.Apply(_state, ev);
         long? applyNo = null;
         if (result.Status == EventStatus.Applied)

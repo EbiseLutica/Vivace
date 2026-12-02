@@ -86,26 +86,26 @@ public class InjectAsyncTests
     }
 
     /// <summary>
-    /// ループを抜けたあと、最後の時刻までの待ちの間に届いた投入は、待ちの間は処理されず、RunUntilAsync を抜けるときに処理される。
-    /// 最後の時刻（開始の 1 時間 7 秒後）は、どのイベントの時刻とも重ならない。
+    /// 最後の時刻（開始の 1 時間 7 秒後）までの待ちの間に届いた投入は、待ちを中断して、待ちの途中で処理される。
+    /// 処理されるのは、待ちを解放する前。解放のあと、最後の時刻まで進んで RunUntilAsync が終わる。
     /// </summary>
     [Fact]
-    public async Task InjectDuringFinalWaitIsHandledOnExit()
+    public async Task InjectDuringFinalWaitWakesTheLoop()
     {
         var until = Scenario.Start.AddHours(1).AddSeconds(7);
         var clock = new GatedClock(Scenario.Start, until);
         await using var engine = await Scenario.CreateAsync(personas: TaroOnly, clock: clock);
         Task run;
-        Task<InjectResult> inject;
+        InjectResult result;
         try
         {
             run = engine.RunUntilAsync(until, CancellationToken.None);
             await clock.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-            inject = engine.InjectAsync(InjectRequest.PersonaCreated(HanakoDef, HomeLiving, Origin.Test, until), CancellationToken.None);
-            await Task.Delay(50, TestContext.Current.CancellationToken);
+            result = await engine.InjectAsync(InjectRequest.PersonaCreated(HanakoDef, HomeLiving, Origin.Test, until), CancellationToken.None)
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
-            Assert.False(inject.IsCompleted);
+            Assert.False(run.IsCompleted);
         }
         finally
         {
@@ -113,10 +113,63 @@ public class InjectAsyncTests
         }
 
         await run.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        var result = await inject.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         Assert.True(result.Accepted, result.Reason);
+        Assert.Equal(EventStatus.Applied, Assert.Single(engine.Log, entry => entry.Event.Seq == result.Seq).Status);
         Assert.Equal(until, clock.UtcNow);
+    }
+
+    /// <summary>
+    /// 2時間後の出来事を待っている間に、1時間後の出来事が届いたら、待ちを中断して、1時間後の出来事を先に適用する。
+    /// 2時間後の出来事は、解放されるまで適用されない。
+    /// </summary>
+    [Fact]
+    public async Task InjectEarlierThanWaitedEventIsAppliedFirst()
+    {
+        var clock = new GatedClock(Scenario.Start, Scenario.Start.AddHours(2));
+        await using var engine = await Scenario.CreateAsync(personas: [], clock: clock);
+        var late = await engine.InjectAsync(InjectRequest.PersonaCreated(HanakoDef, HomeLiving, Origin.Test, Scenario.Start.AddHours(2)), CancellationToken.None);
+        Task run;
+        InjectResult early;
+        try
+        {
+            run = engine.RunUntilAsync(Scenario.Start.AddHours(3), CancellationToken.None);
+            await clock.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+            early = await engine.InjectAsync(InjectRequest.PersonaCreated(new PersonaDefId("taro"), HomeLiving, Origin.Test, Scenario.Start.AddHours(1)), CancellationToken.None)
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+            await WaitForAsync(() => engine.View.Personas.ContainsKey(new PersonaId("taro")));
+            Assert.False(engine.View.Personas.ContainsKey(new PersonaId("hanako")));
+            Assert.False(run.IsCompleted);
+        }
+        finally
+        {
+            clock.Release.TrySetResult();
+        }
+
+        await run.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.True(early.Accepted, early.Reason);
+        Assert.True(late.Accepted, late.Reason);
+        var order = engine.Log.Select(entry => entry.Event.Seq).ToList();
+        Assert.True(order.IndexOf(early.Seq!.Value) < order.IndexOf(late.Seq!.Value));
+    }
+
+    /// <summary>条件が成り立つまで、短い間隔で確かめる。成り立たないまま時間切れになったら、例外にする。</summary>
+    /// <param name="condition">確かめる条件。</param>
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("条件が時間内に成り立たなかった。");
+            }
+
+            await Task.Delay(10);
+        }
     }
 
     /// <summary>実行中に、もう一度 RunUntilAsync を呼ぶと、例外になる。</summary>
