@@ -83,6 +83,16 @@ public class NotificationArrivedRulesTests
         Assert.Equal(EventTypes.NotificationArrived, draft.EventType);
     }
 
+    /// <summary>生成がキューにあっても、到着の時刻より後なら、ペルソナはいないとみなして拒否する（到着の方が先に適用されるため）。</summary>
+    [Fact]
+    public void InjectionWithPersonaQueuedAfterArrivalIsRejected()
+    {
+        var queued = new SimEvent(1, Fixture.Now.AddHours(1), EventTypes.PersonaCreated, null, null, new PersonaCreatedPayload(TaroDef, new PlaceId("taro_room")), null, null, null, Origin.Test, null, null);
+        var request = InjectRequest.NotificationArrived(TaroDef, Item("console"), Origin.Test);
+
+        Assert.Equal("ペルソナがない", Reject(Fixture.Context, Fixture.Empty(), [queued], request));
+    }
+
     /// <summary>ペルソナが生きておらず、キューにも生成がなければ、拒否する。</summary>
     [Fact]
     public void InjectionWithoutPersonaIsRejected()
