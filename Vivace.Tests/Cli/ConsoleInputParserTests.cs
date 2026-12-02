@@ -99,6 +99,24 @@ public class ConsoleInputParserTests
         Assert.Equal("種類は mention、dm、follow のどれか（reply）", result.Error);
     }
 
+    /// <summary>種類の語は小文字だけを受け付け、大文字は知らない種類として拒否する。</summary>
+    [Fact]
+    public void UppercaseKindIsInvalid()
+    {
+        Assert.Equal("種類は mention、dm、follow のどれか（MENTION）", ConsoleInputParser.Parse("MENTION taro hanako こんにちは").Error);
+    }
+
+    /// <summary>全角の空白も区切りになる。</summary>
+    [Fact]
+    public void FullWidthSpaceSeparatesFields()
+    {
+        var payload = Payload(Accepted("mention　taro　hanako　こんにちは"));
+
+        Assert.Equal(new PersonaDefId("taro"), payload.DefId);
+        Assert.Equal("hanako", payload.Item.Sender.UserId);
+        Assert.Equal("こんにちは", payload.Item.Text);
+    }
+
     /// <summary>ペルソナか送り主が欠けていれば、書式の説明を理由にする。</summary>
     [Theory]
     [InlineData("mention")]
