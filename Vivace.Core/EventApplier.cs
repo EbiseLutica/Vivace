@@ -105,6 +105,7 @@ public sealed class EventApplier
             new WorldCreatedRule(),
             new DayStartedRule(),
             new PersonaCreatedRule(),
+            new NotificationArrivedRule(),
             new PlanCommittedRule(),
             new PlanDueRule(),
             new BlockStartedRule(),

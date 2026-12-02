@@ -26,4 +26,12 @@ public sealed record InjectRequest(string EventType, EventPayload Payload, DateT
     /// <param name="at">時刻（UTC）。省略すると、エンジンが処理した時点の時計の時刻。</param>
     public static InjectRequest PersonaCreated(PersonaDefId personaDefId, PlaceId home, Origin origin, DateTimeOffset? at = null) =>
         new(EventTypes.PersonaCreated, new PersonaCreatedPayload(personaDefId, home), at, origin);
+
+    /// <summary>外からの通知の到着の要求を作る。通知は受信箱のアイテムとして積む。</summary>
+    /// <param name="personaDefId">通知を受けるペルソナの定義 ID。</param>
+    /// <param name="item">受信箱のアイテム。Seq は受け付けたときは 0 でよく、適用のときに入る。</param>
+    /// <param name="origin">発生元。</param>
+    /// <param name="at">時刻（UTC）。省略すると、エンジンが処理した時点の時計の時刻。</param>
+    public static InjectRequest NotificationArrived(PersonaDefId personaDefId, InboxItem item, Origin origin, DateTimeOffset? at = null) =>
+        new(EventTypes.NotificationArrived, new NotificationArrivedPayload(personaDefId, item), at, origin);
 }

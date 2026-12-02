@@ -27,6 +27,7 @@ public class RuleTableTests
         "outbound.sent",
         "outbound.failed",
         "post.skipped",
+        "notification.arrived",
     ];
 
     /// <summary>テーブルのキーは段階2 のタイプちょうどで、余りも不足もない。</summary>
