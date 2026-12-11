@@ -53,6 +53,7 @@ public class ScenarioTests
             EventTypes.OutboundSpeech,
             EventTypes.OutboundSent,
             EventTypes.OutboundFailed,
+            EventTypes.InboxHandled,
             EventTypes.PostSkipped,
         };
         await using var engine = await Scenario.RunAsync(2);

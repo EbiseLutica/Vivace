@@ -40,7 +40,7 @@ internal static class ProcessingSignal
             throw new InvalidOperationException($"行動の定義がありません: {payload.ActionId}（seq {ev.Seq}）");
         }
 
-        if (action.Effects.Handler == SnsPostHandler.Name)
+        if (action.Effects.Handler is SnsPostHandler.Name or InboxHandler.Name)
         {
             return new StartEffectSignal(ev.Seq, Persona(ev), ev.Time + payload.Duration, payload.ActionId, payload.Place, payload.ActivityVersion);
         }

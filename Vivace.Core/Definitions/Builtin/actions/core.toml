@@ -15,6 +15,15 @@ phone = "open"
 schedule_only = true
 
 [[action]]
+id = "core.check_inbox"
+display = "スマホを開く（受信箱を見る）"
+description = "スマホを開いて受信箱を見る。話しかけられていれば返事をし、フォローされていればフォローし返す。スマホを開く機会の候補にだけ出る。"
+duration = ["5m", "15m"]
+phone = "open"
+requires.items = ["smartphone"]
+effects.handler = "sns.inbox"
+
+[[action]]
 id = "core.sleep"
 display = "眠る"
 description = "眠る。気力は睡眠の間に満タンまで戻り、記憶の整理を起こす。"

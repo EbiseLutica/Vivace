@@ -109,7 +109,7 @@ internal static class SnsPostHandler
     /// <param name="ctx">規則のコンテキスト（定義）。</param>
     /// <param name="persona">起動の時点のペルソナの状態。</param>
     /// <param name="effect">起動のシグナル。</param>
-    private static string? ActivityLine(RuleContext ctx, PersonaState persona, StartEffectSignal effect)
+    internal static string? ActivityLine(RuleContext ctx, PersonaState persona, StartEffectSignal effect)
     {
         if (persona.Overlay is { } overlay && overlay.ActionId == effect.ActionId)
         {

@@ -96,7 +96,7 @@ internal sealed class ActionStartedRule : EventRule<ActionStartedPayload>
     /// <summary>行動の効果のハンドラ（effects.handler）を起動するシグナル。効果がなければ空。行動の終わりを出力の時刻にする。</summary>
     private static ImmutableArray<EngineSignal> EffectSignals(SimEvent ev, ActionDef action, PersonaState persona, ActionStartedPayload payload)
     {
-        if (action.Effects.Handler != SnsPostHandler.Name)
+        if (action.Effects.Handler is not (SnsPostHandler.Name or InboxHandler.Name))
         {
             return ImmutableArray<EngineSignal>.Empty;
         }

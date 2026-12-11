@@ -182,12 +182,12 @@ public static class ActionRules
     }
 
     /// <summary>
-    /// 行動が投稿（効果が sns.post）なら、ペルソナにつながるチャンネルがあるか。投稿以外は常に満たす。
+    /// 行動が投稿（sns.post）か受信箱（sns.inbox）なら、ペルソナにつながるチャンネルがあるか。それ以外は常に満たす。
     /// </summary>
     /// <param name="persona">ペルソナの定義。</param>
     /// <param name="action">行動の定義。</param>
     public static bool HasChannelFor(PersonaDef persona, ActionDef action) =>
-        action.Effects.Handler != SnsPostHandler.Name || !persona.Channels.IsDefaultOrEmpty;
+        action.Effects.Handler is not (SnsPostHandler.Name or InboxHandler.Name) || !persona.Channels.IsDefaultOrEmpty;
 
     /// <summary>
     /// 投稿の行動（効果が sns.post）の、投稿の状態による制限を満たすか。最後のスキップから SkipCooldown 以内、

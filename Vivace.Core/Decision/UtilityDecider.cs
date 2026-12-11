@@ -103,13 +103,13 @@ public sealed class UtilityDecider : IDecider
             : TimeSpan.Zero;
 
         var entries = new List<(Option Option, TimeSpan Duration)>();
-        foreach (var option in PhonePosts(context.Rules.Defs, persona, personaDef, worldDef, here, now, remaining))
+        foreach (var option in PhoneOptions(context.Rules.Defs, persona, personaDef, worldDef, here, now, remaining))
         {
             var duration = DurationOf(option, random);
             entries.Add((option, duration > remaining ? remaining : duration));
         }
 
-        var weights = WeightsFor(entries, context.CatchingUp, context.State, persona, personaDef, now).Append(1.0).ToArray();
+        var weights = PhoneWeights(entries, context.CatchingUp, context.State, persona, personaDef, now).Append(1.0).ToArray();
         entries.Add((new Option(Idle, here, 0, 1.0, null, TimeSpan.Zero), TimeSpan.Zero));
         var chosen = entries[Pick(weights, random)];
         var draws = new RngDraws(persona.Id.Value, "decide", from, random.Position);
@@ -123,8 +123,10 @@ public sealed class UtilityDecider : IDecider
         return new DeciderOutput(payload, new Guard(checks.ToImmutableArray(), RejectAction.Redecide));
     }
 
-    /// <summary>スマホを開く機会で候補になる、いまの場所での投稿の行動。ブロックの残りがなければ空。</summary>
-    private static List<Option> PhonePosts(DefinitionPack defs, PersonaState persona, PersonaDef personaDef, WorldDef worldDef, PlaceId here, DateTimeOffset now, TimeSpan remaining)
+    /// <summary>
+    /// スマホを開く機会で候補になる、いまの場所での行動（投稿と、受信箱を見る）。ブロックの残りがなければ空。
+    /// </summary>
+    private static List<Option> PhoneOptions(DefinitionPack defs, PersonaState persona, PersonaDef personaDef, WorldDef worldDef, PlaceId here, DateTimeOffset now, TimeSpan remaining)
     {
         var options = new List<Option>();
         if (remaining <= TimeSpan.Zero || worldDef.Places.FirstOrDefault(p => p.Id == here.Value) is not { } placeDef)
@@ -134,7 +136,7 @@ public sealed class UtilityDecider : IDecider
 
         foreach (var action in defs.Actions.Values.OrderBy(a => a.Id, StringComparer.Ordinal))
         {
-            if (action.Effects.Handler != SnsPostHandler.Name || action.ScheduleOnly || action.Duration is null || !ActionRules.IsUsable(personaDef, action.Id) || !ActionRules.HasChannelFor(personaDef, action))
+            if (action.Effects.Handler is not (SnsPostHandler.Name or InboxHandler.Name) || action.ScheduleOnly || action.Duration is null || !ActionRules.IsUsable(personaDef, action.Id) || !ActionRules.HasChannelFor(personaDef, action))
             {
                 continue;
             }
@@ -173,7 +175,7 @@ public sealed class UtilityDecider : IDecider
         options.Add(new Option(GoToNext, go.Place, go.Minutes, goPreference, goAction, go.Wait));
         foreach (var action in defs.Actions.Values.OrderBy(a => a.Id, StringComparer.Ordinal))
         {
-            if (action.ScheduleOnly || action.Id == GoToNext || action.Duration is null || !ActionRules.IsUsable(personaDef, action.Id) || !ActionRules.HasChannelFor(personaDef, action))
+            if (action.ScheduleOnly || action.Id == GoToNext || action.Effects.Handler == InboxHandler.Name || action.Duration is null || !ActionRules.IsUsable(personaDef, action.Id) || !ActionRules.HasChannelFor(personaDef, action))
             {
                 continue;
             }
@@ -245,6 +247,31 @@ public sealed class UtilityDecider : IDecider
 
         return duration > TimeSpan.Zero
             && now.AddMinutes(option.Minutes) + duration + TimeSpan.FromMinutes(back) <= deadline;
+    }
+
+    /// <summary>
+    /// スマホを開く機会の候補の重み。受信箱を見る行動は、base × 好み × (1 + 0.5 × min(未読の数, 4))（通知のバッジに気づく）。
+    /// 投稿は、決定の重み（<see cref="WeightsFor"/>）と同じ。追いつきの最中は、両方とも 0 にする。
+    /// </summary>
+    /// <param name="entries">候補と所要時間。</param>
+    /// <param name="catchingUp">追いつきの最中か。</param>
+    /// <param name="state">全体の状態。</param>
+    /// <param name="persona">ペルソナ。</param>
+    /// <param name="personaDef">ペルソナの定義。</param>
+    /// <param name="now">決定タイミングの時刻。</param>
+    private static double[] PhoneWeights(List<(Option Option, TimeSpan Duration)> entries, bool catchingUp, SimState state, PersonaState persona, PersonaDef personaDef, DateTimeOffset now)
+    {
+        var weights = WeightsFor(entries, catchingUp, state, persona, personaDef, now);
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (entries[i].Option.Action is { Effects.Handler: InboxHandler.Name } action)
+            {
+                var unread = Math.Min(persona.Inbox.Count, 4);
+                weights[i] = catchingUp ? 0 : action.Weight * entries[i].Option.Preference * (1 + 0.5 * unread);
+            }
+        }
+
+        return weights;
     }
 
     /// <summary>

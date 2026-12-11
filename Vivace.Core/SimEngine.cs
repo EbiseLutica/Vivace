@@ -400,7 +400,8 @@ public sealed class SimEngine : IAsyncDisposable
 
             var head = _queue.TryPeek(out var next, out _) ? next : null;
             var limit = head?.Time ?? DateTimeOffset.MaxValue;
-            if (_running.Values.Any(run => run.Horizon <= limit))
+            var bound = limit < until ? limit : until;
+            if (_running.Values.Any(run => run.Horizon <= bound))
             {
                 _outputWait ??= _outputs.Reader.WaitToReadAsync(CancellationToken.None).AsTask();
                 _commandWait ??= _commands.Reader.WaitToReadAsync(CancellationToken.None).AsTask();
@@ -418,9 +419,9 @@ public sealed class SimEngine : IAsyncDisposable
                 continue;
             }
 
-            if (_held.Any(output => output.Horizon <= limit))
+            if (_held.Any(output => output.Horizon <= bound))
             {
-                await InsertHeldAsync(limit, ct);
+                await InsertHeldAsync(bound, ct);
                 continue;
             }
 
@@ -727,23 +728,36 @@ public sealed class SimEngine : IAsyncDisposable
             case StartDeciderSignal decide:
                 var decideSnapshot = _state;
                 var decideOffline = _catchingUp;
-                StartHandler(decide, $"decide:{decide.Persona}", origin, _ => Task.FromResult(Decide(decide, decideSnapshot, decideOffline)), () => FallbackDraft(decide, decideSnapshot));
+                StartHandler(decide, $"decide:{decide.Persona}", origin, _ => Task.FromResult(One(Decide(decide, decideSnapshot, decideOffline))), () => One(FallbackDraft(decide, decideSnapshot)));
                 break;
             case StartPlannerSignal plan:
                 var planSnapshot = _state;
-                StartHandler(plan, $"plan:{plan.Persona}", origin, _ => Task.FromResult(Plan(plan, planSnapshot)), null);
+                StartHandler(plan, $"plan:{plan.Persona}", origin, _ => Task.FromResult(One(Plan(plan, planSnapshot))), null);
                 break;
             case StartEffectSignal effect:
                 var effectSnapshot = _state;
                 var offline = _catchingUp;
+                if (_ctx.Defs.Actions[effect.ActionId].Effects.Handler == InboxHandler.Name)
+                {
+                    StartHandler(
+                        effect,
+                        $"decide:{effect.Persona}",
+                        origin,
+                        ct => offline
+                            ? Task.FromResult(InboxHandler.Skipped(effectSnapshot, effect))
+                            : InboxHandler.RunAsync(_ctx, _llm, effectSnapshot, effect, ct),
+                        () => InboxHandler.Skipped(effectSnapshot, effect));
+                    break;
+                }
+
                 StartHandler(
                     effect,
                     $"decide:{effect.Persona}",
                     origin,
                     ct => offline
-                        ? Task.FromResult(SnsPostHandler.Skipped(effectSnapshot, effect, PostSkippedPayload.PostSkipReason.NoChannel))
-                        : SnsPostHandler.RunAsync(_ctx, _llm, effectSnapshot, effect, ct),
-                    () => SnsPostHandler.Skipped(effectSnapshot, effect));
+                        ? Task.FromResult(One(SnsPostHandler.Skipped(effectSnapshot, effect, PostSkippedPayload.PostSkipReason.NoChannel)))
+                        : Wrap(SnsPostHandler.RunAsync(_ctx, _llm, effectSnapshot, effect, ct)),
+                    () => One(SnsPostHandler.Skipped(effectSnapshot, effect)));
                 break;
             case DeliverSignal deliver:
                 if (!_catchingUp)
@@ -836,26 +850,34 @@ public sealed class SimEngine : IAsyncDisposable
     /// 決める側のジョブを、レーンで起動する。ジョブはスナップショット（起動の時点の状態）だけを読む。
     /// fallback があれば、ジョブの例外は代わりの出力にする。なければ、例外はレーンを閉じ、エンジンを止める。
     /// </summary>
-    private void StartHandler(StartHandlerSignal start, string lane, Origin origin, Func<CancellationToken, Task<EventDraft>> work, Func<EventDraft>? fallback)
+    private void StartHandler(StartHandlerSignal start, string lane, Origin origin, Func<CancellationToken, Task<ImmutableArray<EventDraft>>> work, Func<ImmutableArray<EventDraft>>? fallback)
     {
         _running[start.BatchSeq] = new Running(start.BatchSeq, start.Persona, start.Horizon, lane);
         var handlerCancel = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
         _handlerCancels[start.BatchSeq] = handlerCancel;
         _lanes.Post(lane, async () =>
         {
-            EventDraft draft;
+            ImmutableArray<EventDraft> events;
             try
             {
-                draft = await work(handlerCancel.Token);
+                events = await work(handlerCancel.Token);
             }
             catch (Exception) when (fallback is not null)
             {
-                draft = fallback();
+                events = fallback();
             }
 
-            _outputs.Writer.TryWrite(new Output(start.BatchSeq, start.Persona, start.Horizon, origin, [draft]));
+            _outputs.Writer.TryWrite(new Output(start.BatchSeq, start.Persona, start.Horizon, origin, events));
         });
     }
+
+    /// <summary>出力が1件のハンドラの結果を、出力の列にする。</summary>
+    /// <param name="draft">出力のイベント。</param>
+    private static ImmutableArray<EventDraft> One(EventDraft draft) => [draft];
+
+    /// <summary>出力が1件のハンドラの非同期の結果を、出力の列の非同期の結果にする。</summary>
+    /// <param name="draft">出力のイベントの非同期の結果。</param>
+    private static async Task<ImmutableArray<EventDraft>> Wrap(Task<EventDraft> draft) => [await draft];
 
     /// <summary>Decider を実行し、出力をイベントにする。</summary>
     private EventDraft Decide(StartDeciderSignal decide, SimState snapshot, bool catchingUp)

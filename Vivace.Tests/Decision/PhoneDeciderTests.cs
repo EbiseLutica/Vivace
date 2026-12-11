@@ -11,13 +11,14 @@ using Vivace.Tests.Support;
 namespace Vivace.Tests.Decision;
 
 /// <summary>
-/// スマホを開く機会の決定。候補は「投稿する」（sns.post）と「何もしない」だけ。投稿はブロックの残りで切る。
+/// スマホを開く機会の決定。候補は「投稿する」（sns.post）、「スマホを開く（受信箱を見る）」（sns.inbox）と「何もしない」。投稿はブロックの残りで切る。
 /// </summary>
 public class PhoneDeciderTests
 {
     private static readonly PlaceId TaroRoom = new("taro_room");
     private const string Block = "reading@2026-11-01";
     private const string Post = "post_sns";
+    private const string Inbox = "core.check_inbox";
     private const int Positions = 40;
 
     /// <summary>読書の固定ブロック（残りが length）の中で、読書を始めた太郎の状態。</summary>
@@ -62,25 +63,27 @@ public class PhoneDeciderTests
         Assert.All(outputs, output => Assert.Equal(UtilityDecider.Idle, output.Payload.ActionId));
     }
 
-    /// <summary>投稿をスキップした直後は、スマホを開く機会に投稿を候補にしない。何もしないだけになる。</summary>
+    /// <summary>投稿をスキップした直後は、スマホを開く機会に投稿を候補にしない。投稿以外（受信箱と何もしない）は残る。</summary>
     [Fact]
-    public void SkipJustBeforeLeavesOnlyIdle()
+    public void SkipJustBeforeLeavesNoPost()
     {
         var skipped = Fixture.Apply(InBlock(TimeSpan.FromHours(1)), Fixture.Event(20, Fixture.Now, EventTypes.PostSkipped, new PostSkippedPayload(PostSkippedPayload.PostSkipReason.AllRejected, null), Fixture.Taro)).State;
 
         var outputs = Outputs(skipped);
 
-        Assert.All(outputs, output => Assert.Equal(UtilityDecider.Idle, output.Payload.ActionId));
+        Assert.DoesNotContain(outputs, output => output.Payload.ActionId == Post);
+        Assert.Contains(outputs, output => output.Payload.ActionId == Inbox);
     }
 
-    /// <summary>候補は投稿と何もしないだけ。どちらも副行動として、いまの場所のまま（移動なし）。何もしないは所要時間 0。</summary>
+    /// <summary>候補は投稿、受信箱を見る、何もしない。どれも副行動として、いまの場所のまま（移動なし）。何もしないは所要時間 0。</summary>
     [Fact]
-    public void CandidatesAreOnlyPostAndIdle()
+    public void CandidatesArePostInboxAndIdle()
     {
         var outputs = Outputs(InBlock(TimeSpan.FromHours(1)));
 
-        Assert.All(outputs, output => Assert.Contains(output.Payload.ActionId, new[] { Post, UtilityDecider.Idle }));
+        Assert.All(outputs, output => Assert.Contains(output.Payload.ActionId, new[] { Post, Inbox, UtilityDecider.Idle }));
         Assert.Contains(outputs, output => output.Payload.ActionId == Post);
+        Assert.Contains(outputs, output => output.Payload.ActionId == Inbox);
         Assert.All(outputs, output =>
         {
             Assert.True(output.Payload.IsSubAction);
@@ -110,7 +113,7 @@ public class PhoneDeciderTests
         var recent = WithLastStarted(InBlock(TimeSpan.FromHours(1)), Fixture.Now.AddMinutes(-10));
         var old = WithLastStarted(InBlock(TimeSpan.FromHours(1)), Fixture.Now.AddMinutes(-61));
 
-        Assert.All(Outputs(recent), output => Assert.Equal(UtilityDecider.Idle, output.Payload.ActionId));
+        Assert.DoesNotContain(Outputs(recent), output => output.Payload.ActionId == Post);
         Assert.Contains(Outputs(old), output => output.Payload.ActionId == Post);
     }
 

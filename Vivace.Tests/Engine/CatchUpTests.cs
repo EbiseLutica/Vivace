@@ -4,6 +4,7 @@ using Vivace.Core.Domain;
 using Vivace.Core.Events;
 using Vivace.Core.Events.Payloads;
 
+using Vivace.Core.Handlers;
 using Vivace.Core.Llm;
 using Vivace.Core.Randomness;
 using Vivace.Core.Serialization;
@@ -215,6 +216,37 @@ public class CatchUpTests
 
             Assert.Equal(0, llm.Calls);
             Assert.DoesNotContain(engine.Log, entry => entry.Event.Origin == Origin.Catchup && entry.Event.EventType == EventTypes.ActionStarted && ((ActionStartedPayload)entry.Event.Payload).ActionId == "post_sns");
+        }
+    }
+
+    /// <summary>
+    /// 投稿の文面を作っている途中（post.compose の呼び出しで止まっている）で止めて、追いつきで起動し直す。
+    /// 追いつきでは LLM を呼ばず、配信もしない。投稿は残らず、外向きの発話も作られない。
+    /// </summary>
+    [Fact]
+    public async Task CatchUpWhileAPostIsComposingCallsNoLlmAndSendsNothing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var temp = new TempDatabase();
+        var blocking = new InboxEffectTests.BlockingLlm(SnsPostHandler.Purpose);
+        var first = await OpenAsync(temp.FilePath, new VirtualClock(Scenario.Start), blocking, [], ct);
+        await using (first)
+        {
+            await InjectWorldAndPersonasAsync(first, ct);
+            await InboxEffectTests.RunUntilLlmBlocksAsync(first, StopAt, blocking, ct);
+        }
+
+        var llm = new CountingLlm(PostingLlm());
+        var channel = new RecordingChannel(Scenario.ChannelKind);
+        var resumed = await OpenAsync(temp.FilePath, new VirtualClock(Now), llm, [channel], ct);
+        await using (resumed)
+        {
+            await resumed.RecoverAsync(ct);
+            await resumed.RunUntilAsync(Now, ct);
+
+            Assert.Equal(0, llm.Calls);
+            Assert.Empty(channel.Sent);
+            Assert.DoesNotContain(resumed.Log, entry => entry.Status == EventStatus.Applied && entry.Event.EventType == EventTypes.OutboundSpeech);
         }
     }
 
