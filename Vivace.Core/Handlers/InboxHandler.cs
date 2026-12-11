@@ -48,9 +48,10 @@ internal static class InboxHandler
         var outcomes = new List<InboxHandledPayload.InboxOutcome>();
         var items = persona.Inbox.OrderBy(item => item.Seq).Take(BatchLimit).ToList();
 
+        var followed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in items.Where(item => item.Kind == InboxKind.Follow))
         {
-            if (personaDef.FollowBack == FollowBackPolicy.Always)
+            if (personaDef.FollowBack == FollowBackPolicy.Always && followed.Add(item.Sender.UserId))
             {
                 drafts.Add(Operation(effect, persona, item, "follow", new Dictionary<string, string>(StringComparer.Ordinal) { ["userId"] = item.Sender.UserId }, guard));
                 outcomes.Add(new(item.Seq, InboxHandledPayload.InboxOutcomeKind.FollowBack));
