@@ -26,7 +26,7 @@
   <div class="meta">
     <span class="chip">2026-11-15 時点</span>
     <span class="chip">節目 M1〜M6</span>
-    <span class="chip fixed">次の到達点：M4 話しかけると返事をする</span>
+    <span class="chip fixed">次の到達点：M5 Misskey につなぐ</span>
   </div>
 </header>
 
@@ -301,13 +301,19 @@
       <tr><td>D4 4.6 の「<code>RunUntilAsync</code> の外ではロックを取る」が、実装（<code>SemaphoreSlim</code>）と合っていない</td><td>M4 のコンソール入力の PR のレビュー</td><td>この PR より前からのずれ。設計書の文を実装に合わせるか、実装を直す</td><td>次に <code>InjectAsync</code> の周りを触るとき</td></tr>
       <tr><td><code>InjectAsyncTests</code> の <code>WaitForAsync</code> が実時間でポーリングしている</td><td>M4 のコンソール入力の PR のレビュー</td><td>テストの待ちが、<code>Subscribe</code> で待つ形でなく、実時間のポーリング。遅い環境で不安定になりうる</td><td>テストが不安定になったとき</td></tr>
       <tr><td>不変条件の <code>Busy()</code> が、ホライズン待ちの効果の出力を数える</td><td>PR #24 のレビュー</td><td>投稿の行動の間ずっと、そのペルソナの生存の検査が飛ばされる</td><td>M2 以降</td></tr>
+      <tr><td>LLM の失敗が続く会話を、起動のたびに呼び直す（上限がない）。例外は握り潰す</td><td>M4 の受信箱の PR のレビュー</td><td>返事の LLM が失敗した会話は受信箱に残るので、次のスマホで毎回呼び直す。上限がなく、失敗の理由も残らない（<code>InboxHandler</code> の <code>catch</code>）</td><td>M5（送信の失敗の扱いと合わせて）</td></tr>
+      <tr><td>コンソールの会話は、履歴がない</td><td>M4 の受信箱の PR のレビュー</td><td>コンソールの入力には <code>ConversationKey</code> がないので、1件ずつ別の会話になり、直前のやりとり（<code>Thread</code>）は空。返事は会話の文脈なしで作られる</td><td>M5（Misskey の会話をつなぐとき）</td></tr>
+      <tr><td>返信の公開範囲が、まとめた会話の最後の1通で決まる</td><td>M4 の受信箱の PR のレビュー</td><td>同じ会話に公開と DM が混ざると、最後の1通の公開範囲で返す。最も狭い範囲に合わせるのは M5 で決める</td><td>M5（公開範囲を扱うとき）</td></tr>
+      <tr><td>受信箱の処理の順が、到着の連番（Seq）の順</td><td>M4 の受信箱の PR のレビュー</td><td>D6 6.5 は元の到着時刻の古い順。いまは Seq 順で、圏外明けの取り直しが入ると順がずれる</td><td>M5（圏外明けの取り直しを入れるとき）</td></tr>
+      <tr><td><code>DotEnvParser</code> が <code>export</code> と行末のコメントを読まない</td><td>M4 の .env の PR</td><td><code>export KEY=値</code> は KEY を読めず、<code>KEY=値 # 注釈</code> は値に注釈が入る。書式は、<code>KEY=値</code> と行頭の <code>#</code> だけ</td><td>.env の書き方が広がったとき</td></tr>
+      <tr><td>起動の行の「止めていた」が、記録が時計より先のときも出る</td><td>M4 の起動の行の PR</td><td>記録が時計より先のとき（時計は記録の時刻から始まる）も、「止めていた 0時間0分」の行を出す。その値は止めていた時間ではないので、この場合の表記は決めていない</td><td>起動の行を直すとき（M5 以降）</td></tr>
     </table>
   </div>
 </section>
 
 <section id="next">
   <h2>最初の一手</h2>
-  <p>M4 の最初の項目（エンジンの時計の待ちを、コマンドで起きるようにする。J-157）から進める。</p>
+  <p>M5 の最初の項目（<code>Vivace.Channels.Misskey</code>、HTTP と WebSocket の薄いクライアント）から進める。M4 の完了条件（本物の LLM での確認）は、M4 の節に残っている。</p>
 </section>
 
 </main>

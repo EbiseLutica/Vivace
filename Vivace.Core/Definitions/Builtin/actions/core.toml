@@ -17,7 +17,7 @@ schedule_only = true
 [[action]]
 id = "core.check_inbox"
 display = "スマホを開く（受信箱を見る）"
-description = "スマホを開いて受信箱を見る。話しかけられていれば返事をし、フォローされていればフォローし返す。スマホを開く機会の候補にだけ出る。"
+description = "スマホを開いて受信箱を見る。話しかけられていれば返事をし、フォローされていればフォローし返す。自由時間にも、スマホを開く機会にも候補に出る。"
 duration = ["5m", "15m"]
 weight = 0.1
 phone = "open"
