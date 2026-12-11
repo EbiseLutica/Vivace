@@ -4,6 +4,7 @@ using Vivace.Cli;
 using Vivace.Testing;
 
 Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+DotEnvLoader.LoadInto(Path.Combine(Environment.CurrentDirectory, ".env"));
 
 var rootCommand = new RootCommand("Vivace の CLI");
 
