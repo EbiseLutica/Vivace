@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Text;
 using Vivace.Core;
 using Vivace.Core.Definitions;
 using Vivace.Core.Definitions.Model;
@@ -49,10 +50,17 @@ public static class RunCommand
                 Console.Out,
                 ct,
                 llmFactory: output => LlmSetup.Create(Environment.GetEnvironmentVariable, output),
-                open: path is null ? null : token => OpenSqliteAsync(path, token));
+                open: path is null ? null : token => OpenSqliteAsync(path, token),
+                input: OpenConsoleInput());
         });
         return command;
     }
+
+    /// <summary>
+    /// コンソールの入力。リダイレクトされていれば UTF-8 で読む（パイプの文字コードは、コンソールの入力の code page に従わないため）。端末なら Console.In。
+    /// </summary>
+    private static TextReader OpenConsoleInput() =>
+        Console.IsInputRedirected ? new StreamReader(Console.OpenStandardInput(), Encoding.UTF8) : Console.In;
 
     /// <summary>
     /// 倍率から時計を作る。1 は実時間の時計、それ以外は倍速の時計。開始は、実時間のいまと、記録の最後に適用した時刻の遅いほう（記録が先に進んでいたら、時刻が戻らないように）。
@@ -93,6 +101,7 @@ public static class RunCommand
     /// <param name="llmFactory">定義の検証が通ったあとに LLM を作る関数。</param>
     /// <param name="errors">LLM の失敗を書く先。省略するとエラーの出力（Console.Error）。</param>
     /// <param name="storage">保存先。省略するとメモリ（InMemoryStorage）。</param>
+    /// <param name="input">コンソールの入力。省略すると読まない。</param>
     internal static Task<int> RunAsync(
         string dir,
         IClock clock,
@@ -106,7 +115,8 @@ public static class RunCommand
         ILlmClient? llm = null,
         Func<TextWriter, ILlmClient?>? llmFactory = null,
         TextWriter? errors = null,
-        IStorage? storage = null) =>
+        IStorage? storage = null,
+        TextReader? input = null) =>
         RunAsync(
             dir,
             _ => clock,
@@ -120,7 +130,8 @@ public static class RunCommand
             channelOutput,
             llm,
             llmFactory,
-            errors);
+            errors,
+            input);
 
     /// <summary>
     /// 定義を読み、保存先を開き、記録の最後の時刻から時計を決めて回す。until まで（既定は Ctrl+C まで）流れる出力を書き、止めたら件数を書く。
@@ -139,6 +150,7 @@ public static class RunCommand
     /// <param name="llm">文面を作る LLM。省略すると llmFactory を使う。</param>
     /// <param name="llmFactory">定義の検証が通ったあとに LLM を作る関数。</param>
     /// <param name="errors">LLM の失敗を書く先。省略するとエラーの出力（Console.Error）。</param>
+    /// <param name="input">コンソールの入力（1行1件の到着）。省略すると読まない。読むときは起動時に書式を1行書く。</param>
     internal static async Task<int> RunAsync(
         string dir,
         Func<DateTimeOffset?, IClock> clockFor,
@@ -152,7 +164,8 @@ public static class RunCommand
         TextWriter? channelOutput = null,
         ILlmClient? llm = null,
         Func<TextWriter, ILlmClient?>? llmFactory = null,
-        TextWriter? errors = null)
+        TextWriter? errors = null,
+        TextReader? input = null)
     {
         output = TextWriter.Synchronized(output);
         channelOutput = TextWriter.Synchronized(channelOutput ?? output);
@@ -168,6 +181,11 @@ public static class RunCommand
         }
 
         WorldSetup.WriteHolidayNotices(definitions, output);
+        if (input is not null)
+        {
+            output.WriteLine(ConsoleInputParser.Usage);
+        }
+
         var client = llm ?? llmFactory?.Invoke(output);
 
         var storage = open is null ? new InMemoryStorage() : await open(ct);
@@ -204,6 +222,11 @@ public static class RunCommand
             var started = resumed || await WorldSetup.InjectAsync(engine, definitions, seed ?? Scenario.WorldSeed, null, output, run.Token);
             if (started)
             {
+                if (input is not null)
+                {
+                    _ = Task.Run(() => ConsoleInputReader.ReadAsync(input, engine, output, run.Token));
+                }
+
                 await engine.RunUntilAsync(until ?? DateTimeOffset.MaxValue, run.Token);
             }
             else
@@ -221,6 +244,7 @@ public static class RunCommand
         }
         finally
         {
+            run.Cancel();
             await engine.DisposeAsync();
         }
 

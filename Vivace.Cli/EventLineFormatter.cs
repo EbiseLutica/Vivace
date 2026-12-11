@@ -98,6 +98,10 @@ public static class EventLineFormatter
                 return $"{names.World(new WorldId(created.DefId.Value))}ができた";
             case PersonaCreatedPayload created:
                 return $"{names.Persona(new PersonaId(created.DefId.Value))}が{names.Place(created.Home, WorldOf(ev, names))}に現れた";
+            case NotificationArrivedPayload { Item.Kind: InboxKind.Follow } follow:
+                return $"{names.Persona(new PersonaId(follow.DefId.Value))}を{follow.Item.Sender.DisplayName}がフォローした";
+            case NotificationArrivedPayload arrived:
+                return $"{names.Persona(new PersonaId(arrived.DefId.Value))}に{NotificationLabel(arrived.Item.ChannelType)}が届いた（{arrived.Item.Sender.DisplayName}: {arrived.Item.Text ?? string.Empty}）";
             case PlanCommittedPayload committed:
                 return PlanSentence(committed.Plan, who);
             case PlanDuePayload:
@@ -146,8 +150,18 @@ public static class EventLineFormatter
         {
             WorldCreatedPayload created => new WorldId(created.DefId.Value),
             PersonaCreatedPayload created => names.WorldOf(new PersonaId(created.DefId.Value)),
+            NotificationArrivedPayload arrived => names.WorldOf(new PersonaId(arrived.DefId.Value)),
             _ => null,
         };
+
+    /// <summary>到着の種類の表記。知らない種類は、そのままの語で書く。</summary>
+    /// <param name="channelType">チャンネル独自の種類。</param>
+    private static string NotificationLabel(string channelType) => channelType switch
+    {
+        "mention" => "メンション",
+        "dm" => "DM",
+        _ => channelType,
+    };
 
     /// <summary>人の表示名。人がなければワールドの表示名。どちらもなければ "-"。</summary>
     /// <param name="ev">イベント。</param>

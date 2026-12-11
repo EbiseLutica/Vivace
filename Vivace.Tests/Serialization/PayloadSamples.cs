@@ -82,7 +82,7 @@ public static class PayloadSamples
             [EventTypes.WorldDestroyed] = new WorldDestroyedPayload(),
             [EventTypes.DefinitionsReloaded] = new DefinitionsReloadedPayload("abc"),
             [EventTypes.VitalThreshold] = new VitalThresholdPayload(VitalName.Energy, 20, 5),
-            [EventTypes.NotificationArrived] = new NotificationArrivedPayload(item),
+            [EventTypes.NotificationArrived] = new NotificationArrivedPayload(new PersonaDefId("taro"), item),
             [EventTypes.OutboundSent] = new OutboundSentPayload(3, "ext1"),
             [EventTypes.OutboundFailed] = new OutboundFailedPayload(3, "timeout", T0),
             [EventTypes.OutboundUnknown] = new OutboundUnknownPayload(3, "crash"),
