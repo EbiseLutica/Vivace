@@ -62,7 +62,7 @@ public sealed class UtilityDecider : IDecider
         var drawn = options.Select(option => (Option: option, Duration: option.FixedDuration ?? DurationOf(option, random))).ToList();
         var feasible = drawn.Where(entry => IsFeasible(entry.Option, entry.Duration, now, deadline, next, routes)).ToList();
         var weights = WeightsFor(feasible, context.CatchingUp, state, persona, personaDef, now);
-        if (feasible.Where((entry, i) => !entry.Option.GoToNext && weights[i] > 0).Any())
+        if (feasible.Where((entry, i) => !entry.Option.GoToNext && entry.Option.Action?.Effects.Handler != InboxHandler.Name && weights[i] > 0).Any())
         {
             feasible = feasible.Where(entry => !entry.Option.Waits).ToList();
             weights = WeightsFor(feasible, context.CatchingUp, state, persona, personaDef, now);
