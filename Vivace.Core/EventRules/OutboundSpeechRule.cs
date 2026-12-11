@@ -21,9 +21,12 @@ internal sealed class OutboundSpeechRule : EventRule<OutboundSpeechPayload>
         }
 
         var operation = OutboundOp.FromSpeech(ev.Seq, payload);
+        var posting = payload.Kind == OutboundSpeechPayload.OutboundPostKind.Post
+            ? persona.Posting.Posted(ev.Time, payload.Body)
+            : persona.Posting;
         var updated = persona with
         {
-            Posting = persona.Posting.Posted(ev.Time, payload.Body),
+            Posting = posting,
             Outbound = persona.Outbound.Add(operation),
         };
         return ApplyResult.Applied(state.WithPersona(updated), signals: [new DeliverSignal(persona.Id, operation)]);

@@ -62,7 +62,7 @@ public sealed class UtilityDecider : IDecider
         var drawn = options.Select(option => (Option: option, Duration: option.FixedDuration ?? DurationOf(option, random))).ToList();
         var feasible = drawn.Where(entry => IsFeasible(entry.Option, entry.Duration, now, deadline, next, routes)).ToList();
         var weights = WeightsFor(feasible, context.CatchingUp, state, persona, personaDef, now);
-        if (feasible.Where((entry, i) => !entry.Option.GoToNext && weights[i] > 0).Any())
+        if (feasible.Where((entry, i) => !entry.Option.GoToNext && entry.Option.Action?.Effects.Handler != InboxHandler.Name && weights[i] > 0).Any())
         {
             feasible = feasible.Where(entry => !entry.Option.Waits).ToList();
             weights = WeightsFor(feasible, context.CatchingUp, state, persona, personaDef, now);
@@ -103,7 +103,7 @@ public sealed class UtilityDecider : IDecider
             : TimeSpan.Zero;
 
         var entries = new List<(Option Option, TimeSpan Duration)>();
-        foreach (var option in PhonePosts(context.Rules.Defs, persona, personaDef, worldDef, here, now, remaining))
+        foreach (var option in PhoneOptions(context.Rules.Defs, persona, personaDef, worldDef, here, now, remaining))
         {
             var duration = DurationOf(option, random);
             entries.Add((option, duration > remaining ? remaining : duration));
@@ -123,8 +123,10 @@ public sealed class UtilityDecider : IDecider
         return new DeciderOutput(payload, new Guard(checks.ToImmutableArray(), RejectAction.Redecide));
     }
 
-    /// <summary>スマホを開く機会で候補になる、いまの場所での投稿の行動。ブロックの残りがなければ空。</summary>
-    private static List<Option> PhonePosts(DefinitionPack defs, PersonaState persona, PersonaDef personaDef, WorldDef worldDef, PlaceId here, DateTimeOffset now, TimeSpan remaining)
+    /// <summary>
+    /// スマホを開く機会で候補になる、いまの場所での行動（投稿と、受信箱を見る）。ブロックの残りがなければ空。
+    /// </summary>
+    private static List<Option> PhoneOptions(DefinitionPack defs, PersonaState persona, PersonaDef personaDef, WorldDef worldDef, PlaceId here, DateTimeOffset now, TimeSpan remaining)
     {
         var options = new List<Option>();
         if (remaining <= TimeSpan.Zero || worldDef.Places.FirstOrDefault(p => p.Id == here.Value) is not { } placeDef)
@@ -134,7 +136,7 @@ public sealed class UtilityDecider : IDecider
 
         foreach (var action in defs.Actions.Values.OrderBy(a => a.Id, StringComparer.Ordinal))
         {
-            if (action.Effects.Handler != SnsPostHandler.Name || action.ScheduleOnly || action.Duration is null || !ActionRules.IsUsable(personaDef, action.Id) || !ActionRules.HasChannelFor(personaDef, action))
+            if (action.Effects.Handler is not (SnsPostHandler.Name or InboxHandler.Name) || action.ScheduleOnly || action.Duration is null || !ActionRules.IsUsable(personaDef, action.Id) || !ActionRules.HasChannelFor(personaDef, action))
             {
                 continue;
             }
@@ -248,7 +250,8 @@ public sealed class UtilityDecider : IDecider
     }
 
     /// <summary>
-    /// 候補の重み。追いつきの最中は、SNS の行動（投稿）の重みを 0 にして、候補から外す。乱数は、外す前と同じ数だけ引かれたままになる（止めずに回したときの決定と揃えるため）。
+    /// 候補の重み。受信箱を見る行動は、式の重みに 1 + 0.5 × min(未読の数, 4) を掛ける（通知のバッジに気づく）。
+    /// 追いつきの最中は、SNS の行動（投稿）と受信箱を見る行動の重みを 0 にして、候補から外す。乱数は、外す前と同じ数だけ引かれたままになる（止めずに回したときの決定と揃えるため）。
     /// </summary>
     /// <param name="entries">候補と所要時間。</param>
     /// <param name="catchingUp">追いつきの最中か。</param>
@@ -259,14 +262,17 @@ public sealed class UtilityDecider : IDecider
     private static double[] WeightsFor(List<(Option Option, TimeSpan Duration)> entries, bool catchingUp, SimState state, PersonaState persona, PersonaDef personaDef, DateTimeOffset now)
     {
         var weights = WeightsOf(entries, state, persona, personaDef, now);
-        if (catchingUp)
+        var unread = Math.Min(persona.Inbox.Count, 4);
+        for (var i = 0; i < entries.Count; i++)
         {
-            for (var i = 0; i < entries.Count; i++)
+            var handler = entries[i].Option.Action?.Effects.Handler;
+            if (catchingUp && handler is SnsPostHandler.Name or InboxHandler.Name)
             {
-                if (entries[i].Option.Action?.Effects.Handler == SnsPostHandler.Name)
-                {
-                    weights[i] = 0;
-                }
+                weights[i] = 0;
+            }
+            else if (handler == InboxHandler.Name)
+            {
+                weights[i] *= 1 + 0.5 * unread;
             }
         }
 

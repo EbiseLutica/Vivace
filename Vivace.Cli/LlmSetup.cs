@@ -13,7 +13,7 @@ internal static class LlmSetup
     public const string LightModelVariable = "VIVACE_LLM_LIGHT_MODEL";
 
     /// <summary>キーがないときに書く通知。</summary>
-    public const string NoKeyNotice = "（LLM のキーがないので、投稿は文面を作れずにスキップする。ANTHROPIC_API_KEY を設定すると使う）";
+    public const string NoKeyNotice = "（LLM のキーがないので、投稿の文面も受信箱への返事も作れず、スキップする。ANTHROPIC_API_KEY を設定すると使う）";
 
     /// <summary>
     /// 環境変数から LLM を作る。キーがなければ通知を書いて null を返す。

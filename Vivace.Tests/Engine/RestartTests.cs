@@ -29,7 +29,7 @@ public class RestartTests
     private const int ExtraPositions = 3;
 
     /// <summary>投入の回数（ワールドと2人の生成）。この回までのコミットでは止めない。</summary>
-    private const int InjectionCommits = 3;
+    private const int InjectionCommits = 5;
 
     /// <summary>
     /// ハンドラを起こすイベントの種類。種類ごとに、止める位置を1つ以上入れる。
@@ -44,7 +44,7 @@ public class RestartTests
     ];
 
     /// <summary>投稿の文面の台本（LLM あり）。</summary>
-    private static readonly Func<ScriptedLlm> Llm = () => new ScriptedLlm().Reply("post.compose", "今日の授業眠い");
+    private static readonly Func<ScriptedLlm> Llm = () => new ScriptedLlm().Reply("post.compose", "今日の授業眠い").Reply("inbox.reply", InboxEffectTests.Reply);
 
     /// <summary>止めなかった場合の events の全行と比べ、いくつかの位置で止めて起動し直したとき、全行が一致する。</summary>
     [Fact]
@@ -98,6 +98,8 @@ public class RestartTests
             await engine.InjectAsync(InjectRequest.WorldCreated(TestWorld.DefId, Scenario.WorldSeed, Origin.Test, Scenario.Start), ct);
             await engine.InjectAsync(InjectRequest.PersonaCreated(new PersonaDefId("taro"), new PlaceId("taro_room"), Origin.Test, Scenario.Start), ct);
             await engine.InjectAsync(InjectRequest.PersonaCreated(new PersonaDefId("hanako"), new PlaceId("home_living"), Origin.Test, Scenario.Start), ct);
+            await engine.InjectAsync(InboxEffectTests.Message("花子", "こんにちは"), ct);
+            await engine.InjectAsync(InboxEffectTests.Follow("花子"), ct);
             await engine.RunUntilAsync(Scenario.Start.AddDays(Days), ct);
         }
         catch (CommitStopped)

@@ -26,7 +26,7 @@
   <div class="meta">
     <span class="chip">2026-11-15 時点</span>
     <span class="chip">節目 M1〜M6</span>
-    <span class="chip fixed">次の到達点：M4 話しかけると返事をする</span>
+    <span class="chip fixed">次の到達点：M5 Misskey につなぐ</span>
   </div>
 </header>
 
@@ -218,9 +218,9 @@
   <ul class="tasks">
     <li><input type="checkbox" disabled checked>エンジンの時計の待ち（イベントの時刻までの待ちと、<code>RunUntilAsync</code> の最後の時刻までの待ち）を、コマンドで起きるようにする（J-157）。D1 1.4 の手順2と4に合わせ、先頭を取り出す前に待ち、コマンドで起きたら手順1に戻る</li>
     <li><input type="checkbox" disabled checked>コンソールのチャンネルの受け取り：標準入力の行（メンション、DM、フォロー）を、到着のイベントとして投入する。書式はこの PR で決め、<code>vivace run</code> の起動時に出す</li>
-    <li><input type="checkbox" disabled>副行動に「スマホを開く（受信箱を見る）」を足す</li>
-    <li><input type="checkbox" disabled><code>InboxHandler</code> の最小版：Message には返信を、Follow にはフォローバックを返す。結果は <code>inbox.handled</code></li>
-    <li><input type="checkbox" disabled><code>IChannel</code> に返信とフォローを足す</li>
+    <li><input type="checkbox" disabled checked>副行動に「スマホを開く（受信箱を見る）」を足す</li>
+    <li><input type="checkbox" disabled checked><code>InboxHandler</code> の最小版：Message には返信を、Follow にはフォローバックを返す。結果は <code>inbox.handled</code></li>
+    <li><input type="checkbox" disabled checked><code>IChannel</code> に返信とフォローを足す</li>
   </ul>
   <p><strong>範囲外</strong>：Reaction と <code>INotificationRule</code>、文面の校閲、記憶、圏外の扱い、デーモンと管理用 API。</p>
   <p><strong>完了条件</strong>：<code>ScriptedLlm</code> で、投入したメンションに次のスマホを開く機会で返信するシナリオが通る。実行中の投入で、待ちが起きることのテストがある。本物の LLM で話しかけると、いまの行動と矛盾しない返事が来る。</p>
@@ -294,20 +294,28 @@
       <tr><td>送信が遅いと、世界の時間が遅れる</td><td>PR #26 のレビュー</td><td>送信の結果が戻るまでエンジンは次を適用しない（J-176）。実時間と倍速では、送信の遅さがそのまま遅れになる（最長 30 秒の時間切れまで）。仮想の時計のときだけ待ち、ほかは結果を普通の到着として受ける形が考えられる</td><td>M5（Misskey をつなぐとき）</td></tr>
       <tr><td>ハンドラの例外を代わりの出力にするとき、例外を記録していない</td><td>PR #24 のレビュー</td><td>D7 7.1 の通知（ログ）がなく、落ちた原因が運転中に見えない。圏外明けの <code>OnlineAsync</code> の例外も、チャンネルごとに捕まえて捨てている（同じ理由で、ログが入るまでは見えない）</td><td>Core のログを入れるとき</td></tr>
       <tr><td>追いつき中に生まれた未送信の操作が、送られずに残る</td><td>M3 の追いつきの PR</td><td>追いつきの間は配信しない（J-195）ので、その間にできた外向きの操作は、未送信のまま残り、送られない。送信不明の扱いもまだない</td><td>M5（送信不明の扱い）</td></tr>
-      <tr><td>追いつきの間は出力が何も出ず、止まって見える</td><td>M3 の <code>vivace run --db</code> の PR</td><td>追いつきで進めたイベントは購読に流さない（J-193）。起動してから追いつきが終わるまで、流れる出力が出ない。件数は止めたときに出る。追いつきの要約の行（どこまで進めたか）を、起動のときに出す</td><td>M4（コンソールの入力を足すとき）</td></tr>
+      <tr><td>追いつきの間は出力が何も出ず、止まって見える</td><td>M3 の <code>vivace run --db</code> の PR</td><td>追いつきで進めたイベントは購読に流さない（J-193）。起動してから追いつきが終わるまで、流れる出力が出ない。件数は止めたときに出る。起動のときに出る「記録から続ける」の行で、止めていた時間は分かる</td><td>追いつきの間も流れる出力が欲しくなったとき（M5 以降）</td></tr>
       <tr><td>追いつき中は1件ごとにコミットする</td><td>M3 の追いつきの PR</td><td>J-66 は早送りで数百件ごとにまとめるとしているが、いまは1件ごとにコミットする。長く止めた後の起動が遅くなりうる（計測はしていない）</td><td>M5 以降（起動が遅いと感じたら）</td></tr>
-      <tr><td>追いつき中の投稿と配信を止める分岐に、テストがない</td><td>M3 の追いつきの PR のレビュー</td><td>投稿のハンドラが処理中のまま止めて追いつく位置を、テストで作れていない。そのため、追いつき中に効果のハンドラが LLM を呼ばない分岐は、外してもテストが落ちない。追いつき中に配信しない分岐も、いまは外向きの操作ができる経路がないので確かめられない（防御のコードだけ）</td><td>M4（受信箱の返信で外向きの操作が増えるとき）</td></tr>
+      <tr><td>追いつき中に配信しない分岐に、テストがない</td><td>M3 の追いつきの PR のレビュー</td><td>追いつき中に LLM を呼ばない分岐（投稿と受信箱の返信）は、処理中のまま止めて追いつく位置のテストで確かめた。配信しない分岐は、いまは追いつき中に外向きの操作ができる経路がないので確かめられない（防御のコードだけ）</td><td>追いつき中に外向きの操作が作られる経路ができたとき（M5 以降）</td></tr>
       <tr><td>コンソールの入力の読み手が、例外を拾わず、終了後もブロックしたまま残る</td><td>M4 のコンソール入力の PR のレビュー</td><td><code>ConsoleInputReader</code> は別のスレッドで動き、キャンセル以外の例外（エンジンの失敗で <code>InjectAsync</code> が投げるなど）は誰も拾わず、読む側が黙って止まる。<code>run</code> の終了後も <code>ReadLine</code> がブロックしたままだが、プロセスは終われる</td><td>ログを入れるとき（M5 以降）</td></tr>
       <tr><td>D4 4.6 の「<code>RunUntilAsync</code> の外ではロックを取る」が、実装（<code>SemaphoreSlim</code>）と合っていない</td><td>M4 のコンソール入力の PR のレビュー</td><td>この PR より前からのずれ。設計書の文を実装に合わせるか、実装を直す</td><td>次に <code>InjectAsync</code> の周りを触るとき</td></tr>
       <tr><td><code>InjectAsyncTests</code> の <code>WaitForAsync</code> が実時間でポーリングしている</td><td>M4 のコンソール入力の PR のレビュー</td><td>テストの待ちが、<code>Subscribe</code> で待つ形でなく、実時間のポーリング。遅い環境で不安定になりうる</td><td>テストが不安定になったとき</td></tr>
       <tr><td>不変条件の <code>Busy()</code> が、ホライズン待ちの効果の出力を数える</td><td>PR #24 のレビュー</td><td>投稿の行動の間ずっと、そのペルソナの生存の検査が飛ばされる</td><td>M2 以降</td></tr>
+      <tr><td>LLM の失敗が続く会話を、起動のたびに呼び直す（上限がない）。例外は握り潰す</td><td>M4 の受信箱の PR のレビュー</td><td>返事の LLM が失敗した会話は受信箱に残るので、次のスマホで毎回呼び直す。上限がなく、失敗の理由も残らない（<code>InboxHandler</code> の <code>catch</code>）</td><td>M5（送信の失敗の扱いと合わせて）</td></tr>
+      <tr><td>コンソールの会話は、履歴がない</td><td>M4 の受信箱の PR のレビュー</td><td>コンソールの入力には <code>ConversationKey</code> がないので、1件ずつ別の会話になり、直前のやりとり（<code>Thread</code>）は空。返事は会話の文脈なしで作られる</td><td>M5（Misskey の会話をつなぐとき）</td></tr>
+      <tr><td>返信の公開範囲が、まとめた会話の最後の1通で決まる</td><td>M4 の受信箱の PR のレビュー</td><td>同じ会話に公開と DM が混ざると、最後の1通の公開範囲で返す。最も狭い範囲に合わせるのは M5 で決める</td><td>M5（公開範囲を扱うとき）</td></tr>
+      <tr><td>受信箱の処理の順が、到着の連番（Seq）の順</td><td>M4 の受信箱の PR のレビュー</td><td>D6 6.5 は元の到着時刻の古い順。いまは Seq 順で、圏外明けの取り直しが入ると順がずれる</td><td>M5（圏外明けの取り直しを入れるとき）</td></tr>
+      <tr><td><code>DotEnvParser</code> が <code>export</code> と行末のコメントを読まない</td><td>M4 の .env の PR</td><td><code>export KEY=値</code> は KEY を読めず、<code>KEY=値 # 注釈</code> は値に注釈が入る。書式は、<code>KEY=値</code> と行頭の <code>#</code> だけ</td><td>.env の書き方が広がったとき</td></tr>
+      <tr><td>起動の行の「止めていた」が、記録が時計より先のときも出る</td><td>M4 の起動の行の PR</td><td>記録が時計より先のとき（時計は記録の時刻から始まる）も、「止めていた 0時間0分」の行を出す。その値は止めていた時間ではないので、この場合の表記は決めていない</td><td>起動の行を直すとき（M5 以降）</td></tr>
+      <tr><td>話しかけてから返事が来るまで、とても長いことがある</td><td>M4 の本物の LLM の運転</td><td>金曜 19:11 のメンションに、太郎は翌日の 18 時を過ぎても受信箱を開かなかった（花子の DM への返信は 3 時間 39 分後）。受信箱を見る行動の基礎の重み 0.1（J-204）に未読の倍率を掛けても、ほかの行動に埋もれる。重みを上げるか、未読の倍率を強くする</td><td>M5 の運転の前（値の調整）</td></tr>
+      <tr><td>投稿が、受信箱の中身を作り話にする</td><td>M4 の本物の LLM の運転</td><td>花子が太郎の DM に返信した直後の投稿で「受信箱を開いたら広告ばっかり」と書いた。DM の本文は漏れていないが、投稿のプロンプトは受信箱の中身を知らず、直前の行動の名前から話を作る。投稿のコンテキストか校閲で扱う</td><td>投稿の質（M6 以降）</td></tr>
     </table>
   </div>
 </section>
 
 <section id="next">
   <h2>最初の一手</h2>
-  <p>M4 の最初の項目（エンジンの時計の待ちを、コマンドで起きるようにする。J-157）から進める。</p>
+  <p>M5 の最初の項目（<code>Vivace.Channels.Misskey</code>、HTTP と WebSocket の薄いクライアント）から進める。M4 の完了条件のうち本物の LLM での確認は、受信箱の PR で行った。</p>
 </section>
 
 </main>

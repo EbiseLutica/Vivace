@@ -23,6 +23,9 @@ public class GoToNextWeightTests
 {
     private const int Positions = 40;
 
+    /// <summary>組み込みの定義（core.toml）の行動。ほかの行動と同じく、0 の重みにそろえる。</summary>
+    private const string InboxAction = "core.check_inbox";
+
     /// <summary>
     /// 次の予定の場所にいて、ほかに実行できる候補があるなら、好みを 1000 倍にしても、次の予定の場所へ向かう行動は候補に残らず選ばれない。
     /// </summary>
@@ -116,7 +119,8 @@ public class GoToNextWeightTests
         var text = Regex.Replace(files[index].Text, @"^weight = .*\r?\n", string.Empty, RegexOptions.Multiline)
             .Replace("[[action]]", "[[action]]\nweight = 0.0", StringComparison.Ordinal);
         files[index] = files[index] with { Text = text };
-        return DefinitionLoader.LoadFiles(files).Definitions ?? throw new InvalidOperationException("定義が読めません。");
+        var definitions = DefinitionLoader.LoadFiles(files).Definitions ?? throw new InvalidOperationException("定義が読めません。");
+        return definitions with { Actions = definitions.Actions.SetItem(InboxAction, definitions.Actions[InboxAction] with { Weight = 0.0 }) };
     }
 
     /// <summary>定義から規則のコンテキストを作る。</summary>

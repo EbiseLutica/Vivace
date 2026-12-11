@@ -11,13 +11,14 @@ using Vivace.Tests.Support;
 namespace Vivace.Tests.Decision;
 
 /// <summary>
-/// スマホを開く機会の決定。候補は「投稿する」（sns.post）と「何もしない」だけ。投稿はブロックの残りで切る。
+/// スマホを開く機会の決定。候補は「投稿する」（sns.post）、「スマホを開く（受信箱を見る）」（sns.inbox）と「何もしない」。投稿はブロックの残りで切る。
 /// </summary>
 public class PhoneDeciderTests
 {
     private static readonly PlaceId TaroRoom = new("taro_room");
     private const string Block = "reading@2026-11-01";
     private const string Post = "post_sns";
+    private const string Inbox = "core.check_inbox";
     private const int Positions = 40;
 
     /// <summary>読書の固定ブロック（残りが length）の中で、読書を始めた太郎の状態。</summary>
@@ -62,25 +63,27 @@ public class PhoneDeciderTests
         Assert.All(outputs, output => Assert.Equal(UtilityDecider.Idle, output.Payload.ActionId));
     }
 
-    /// <summary>投稿をスキップした直後は、スマホを開く機会に投稿を候補にしない。何もしないだけになる。</summary>
+    /// <summary>投稿をスキップした直後は、スマホを開く機会に投稿を候補にしない。投稿以外（受信箱と何もしない）は残る。</summary>
     [Fact]
-    public void SkipJustBeforeLeavesOnlyIdle()
+    public void SkipJustBeforeLeavesNoPost()
     {
         var skipped = Fixture.Apply(InBlock(TimeSpan.FromHours(1)), Fixture.Event(20, Fixture.Now, EventTypes.PostSkipped, new PostSkippedPayload(PostSkippedPayload.PostSkipReason.AllRejected, null), Fixture.Taro)).State;
 
         var outputs = Outputs(skipped);
 
-        Assert.All(outputs, output => Assert.Equal(UtilityDecider.Idle, output.Payload.ActionId));
+        Assert.DoesNotContain(outputs, output => output.Payload.ActionId == Post);
+        Assert.Contains(outputs, output => output.Payload.ActionId == Inbox);
     }
 
-    /// <summary>候補は投稿と何もしないだけ。どちらも副行動として、いまの場所のまま（移動なし）。何もしないは所要時間 0。</summary>
+    /// <summary>候補は投稿、受信箱を見る、何もしない。どれも副行動として、いまの場所のまま（移動なし）。何もしないは所要時間 0。</summary>
     [Fact]
-    public void CandidatesAreOnlyPostAndIdle()
+    public void CandidatesArePostInboxAndIdle()
     {
         var outputs = Outputs(InBlock(TimeSpan.FromHours(1)));
 
-        Assert.All(outputs, output => Assert.Contains(output.Payload.ActionId, new[] { Post, UtilityDecider.Idle }));
+        Assert.All(outputs, output => Assert.Contains(output.Payload.ActionId, new[] { Post, Inbox, UtilityDecider.Idle }));
         Assert.Contains(outputs, output => output.Payload.ActionId == Post);
+        Assert.Contains(outputs, output => output.Payload.ActionId == Inbox);
         Assert.All(outputs, output =>
         {
             Assert.True(output.Payload.IsSubAction);
@@ -110,7 +113,7 @@ public class PhoneDeciderTests
         var recent = WithLastStarted(InBlock(TimeSpan.FromHours(1)), Fixture.Now.AddMinutes(-10));
         var old = WithLastStarted(InBlock(TimeSpan.FromHours(1)), Fixture.Now.AddMinutes(-61));
 
-        Assert.All(Outputs(recent), output => Assert.Equal(UtilityDecider.Idle, output.Payload.ActionId));
+        Assert.DoesNotContain(Outputs(recent), output => output.Payload.ActionId == Post);
         Assert.Contains(Outputs(old), output => output.Payload.ActionId == Post);
     }
 
@@ -142,5 +145,45 @@ public class PhoneDeciderTests
         Assert.False(taro.Deciding);
         Assert.Equal("read_book", taro.Activity!.ActionId);
         Assert.Equal(new DecisionRequestedPayload(DecisionReason.Retry, null), Assert.Single(result.FollowUps).Payload);
+    }
+
+    /// <summary>
+    /// 受信箱を見る行動の重みは、base 0.1 × 未読の倍率 (1 + 0.5 × 未読)。投稿はクールダウン中で候補にならず、候補は受信箱と「何もしない」（重み 1.0）だけ。
+    /// 手計算：未読 0 なら 0.1 / 1.1 ≒ 9.1%、未読 4 なら 0.3 / 1.3 ≒ 23.1%。400 回の位置で、その近くに入る（倍率を 1 にすると 9.1% のままになり、落ちる）。
+    /// </summary>
+    [Theory]
+    [InlineData(0, 0.091)]
+    [InlineData(4, 0.231)]
+    public void InboxShareFollowsTheUnreadMultiplier(int unread, double expectedShare)
+    {
+        var context = Fixture.Context;
+        var cooled = WithPostCooldown(InBlock(TimeSpan.FromHours(1)));
+        var state = WithUnread(cooled, context, unread);
+
+        var outputs = Enumerable.Range(0, 400).Select(position => Decide(state, (ulong)position, context)).ToList();
+        var share = outputs.Count(output => output.Payload.ActionId == Inbox) / 400.0;
+
+        Assert.InRange(share, expectedShare - 0.05, expectedShare + 0.05);
+    }
+
+    /// <summary>太郎が、たったいま投稿したところの状態（クールダウン中）。</summary>
+    private static SimState WithPostCooldown(SimState state)
+    {
+        var persona = state.Personas[Fixture.Taro];
+        return Fixture.With(state, persona with { Posting = persona.Posting with { LastPostAt = Fixture.Now } });
+    }
+
+    /// <summary>太郎の受信箱に、件数の未読の話しかけを入れた状態。</summary>
+    private static SimState WithUnread(SimState state, RuleContext context, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var item = new InboxItem(0, "console", InboxKind.Message, "mention", new Sender("花子", "花子", null), Audience.Public, null, "こんにちは", [], [], null, null, null,
+                System.Text.Json.JsonSerializer.SerializeToElement(new Dictionary<string, string>(StringComparer.Ordinal) { ["line"] = "mention" }));
+            var arrived = Fixture.Event(30 + i, Fixture.Now, EventTypes.NotificationArrived, new NotificationArrivedPayload(new PersonaDefId("taro"), item), null);
+            state = new EventApplier(context).Apply(state, arrived).State;
+        }
+
+        return state;
     }
 }
