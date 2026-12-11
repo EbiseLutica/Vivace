@@ -69,6 +69,19 @@ public static class ReportText
     public static string TravelRow(TravelStartedPayload travel, DisplayNames names, WorldId? world) =>
         $"移動 {names.Place(travel.From, world)} → {names.Place(travel.To, world)}";
 
+    /// <summary>
+    /// 記録から続けるときの起動の行。"記録から続ける：最後 06-12 09:30、止めていた 3時間12分" の形。最後の時刻は、ワールドの現地の時刻で書く。
+    /// </summary>
+    /// <param name="recorded">記録の最後に適用した時刻。</param>
+    /// <param name="now">いまの時刻（時計）。</param>
+    /// <param name="offset">現地の時差。</param>
+    public static string ResumeLine(DateTimeOffset recorded, DateTimeOffset now, TimeSpan offset)
+    {
+        var gap = now - recorded;
+        var last = recorded.ToOffset(offset);
+        return string.Create(CultureInfo.InvariantCulture, $"記録から続ける：最後 {last:MM-dd HH:mm}、止めていた {(int)gap.TotalHours}時間{gap.Minutes}分");
+    }
+
     /// <summary>記録の件数の行。"適用 N 件、捨てた N 件、却下 N 件" に改行を付けて返す。</summary>
     /// <param name="records">保存先の記録。</param>
     public static string CountLine(IEnumerable<LoggedEvent> records)

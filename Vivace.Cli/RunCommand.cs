@@ -192,10 +192,11 @@ public static class RunCommand
         var recorded = (await storage.LoadAsync(ct)).State?.Cursor.Time;
         var names = new DisplayNames(definitions);
         var offsets = Offsets(definitions);
+        var clock = clockFor(recorded);
         var builder = VivaceEngine.Create()
             .UseDefinitions(definitions)
             .UseStorage(storage)
-            .UseClock(clockFor(recorded))
+            .UseClock(clock)
             .AddChannel(new ConsoleChannel(names, offsets, channelOutput ?? output));
         if (client is not null)
         {
@@ -214,9 +215,10 @@ public static class RunCommand
         {
             await engine.StartAsync(run.Token);
             var resumed = await engine.RecoverAsync(run.Token);
-            if (resumed)
+            if (resumed && recorded is { } last)
             {
                 WriteRecordedSeed(engine, seed, output);
+                output.WriteLine(ReportText.ResumeLine(last, clock.UtcNow, FirstOffset(definitions)));
             }
 
             var started = resumed || await WorldSetup.InjectAsync(engine, definitions, seed ?? Scenario.WorldSeed, null, output, run.Token);
@@ -306,6 +308,11 @@ public static class RunCommand
             return true;
         }
     }
+
+    /// <summary>起動の行に使う時差。ワールドの ID の序数順で最初のワールドの時差（ワールドがなければ 0）。</summary>
+    /// <param name="definitions">定義。</param>
+    private static TimeSpan FirstOffset(DefinitionPack definitions) =>
+        definitions.Worlds.Values.OrderBy(world => world.Id.Value, StringComparer.Ordinal).FirstOrDefault()?.UtcOffset ?? TimeSpan.Zero;
 
     /// <summary>ワールド ID ごとの時差。ワールドの ID は定義の ID と同じ値（WorldCreatedRule）。</summary>
     /// <param name="definitions">定義。</param>
