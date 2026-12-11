@@ -117,7 +117,7 @@ public class InboxEffectTests
             await InjectWorldAndMentionAsync(first, ct);
             await RunUntilLlmBlocksAsync(first, opening.AddHours(1), blocking, ct);
             mention = ArrivalSeq(first, InboxKind.Message);
-            Assert.Single(first.Log, entry => entry.Status == EventStatus.Applied && entry.Event.Payload is ActionStartedPayload { ActionId: "core.check_inbox" });
+            Assert.Single(first.Log, entry => entry.Status == EventStatus.Applied && entry.Event.PersonaId == new PersonaId("taro") && entry.Event.Payload is ActionStartedPayload { ActionId: "core.check_inbox" });
             Assert.DoesNotContain(first.Log, entry => entry.Status == EventStatus.Applied && entry.Event.EventType == EventTypes.OutboundSpeech);
         }
 
@@ -168,6 +168,25 @@ public class InboxEffectTests
             Assert.DoesNotContain(resumed.Log, entry => entry.Status == EventStatus.Applied && entry.Event.EventType == EventTypes.OutboundSpeech);
             Assert.Contains(resumed.Log, entry => entry.Event.Origin == Origin.Catchup && entry.Event.EventType == EventTypes.InboxHandled);
             Assert.Single(resumed.State.Personas[new PersonaId("taro")].Inbox);
+        }
+    }
+
+    /// <summary>
+    /// 指定の時刻まで回すとき、その時刻より後に出る出力（返事が止まっている効果）を待たずに返る。待つと、返らないまま時限で失敗する（bound を次のイベントの時刻に戻すと落ちる）。
+    /// </summary>
+    [Fact]
+    public async Task RunUntilReturnsWithoutWaitingForAnOutputAfterItsTime()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var temp = new TempDatabase();
+        var blocking = new BlockingLlm(SnsPostHandler.Purpose);
+        var first = await OpenAsync(temp.FilePath, new VirtualClock(Scenario.Start), blocking, ct);
+        await using (first)
+        {
+            await CatchUpTests.InjectWorldAndPersonasAsync(first, ct);
+            await RunUntilLlmBlocksAsync(first, Scenario.Start.AddDays(2), blocking, ct);
+            var at = first.Log.Where(entry => entry.Status == EventStatus.Applied).Max(entry => entry.Event.Time);
+            await first.RunUntilAsync(at.AddMinutes(1), ct).WaitAsync(TimeSpan.FromSeconds(30), ct);
         }
     }
 
