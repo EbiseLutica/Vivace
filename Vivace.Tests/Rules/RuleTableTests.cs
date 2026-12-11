@@ -24,8 +24,10 @@ public class RuleTableTests
         "action.started",
         "action.ended",
         "outbound.speech",
+        "outbound.operation",
         "outbound.sent",
         "outbound.failed",
+        "inbox.handled",
         "post.skipped",
         "notification.arrived",
     ];

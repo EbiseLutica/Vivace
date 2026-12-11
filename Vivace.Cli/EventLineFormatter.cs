@@ -77,6 +77,8 @@ public static class EventLineFormatter
                 return $"{who}は{names.Place(arrived.Place, WorldOf(ev, names))}に着いた";
             case OutboundSpeechPayload { Kind: OutboundSpeechPayload.OutboundPostKind.Post } post:
                 return $"{who}{ReportText.PostRow(post)}";
+            case OutboundSpeechPayload { Kind: OutboundSpeechPayload.OutboundPostKind.Reply } reply:
+                return $"{who}は{reply.ReplyTo}に「{reply.Body}」と返信した";
             case PostSkippedPayload skipped:
                 return $"{who}{ReportText.PostSkipRow(skipped)}";
             default:
@@ -113,6 +115,10 @@ public static class EventLineFormatter
                 return $"{who}の予定「{action}」が始まった";
             case BlockStartedPayload { BlockId: null } when ev.PersonaId is not null:
                 return $"{who}の自由な時間が始まった";
+            case InboxHandledPayload { Outcomes.Length: 0 }:
+                return $"{who}は受信箱を見た（処理なし）";
+            case InboxHandledPayload handled:
+                return $"{who}は受信箱を見て、{handled.Outcomes.Length}件を処理した";
             default:
                 return null;
         }

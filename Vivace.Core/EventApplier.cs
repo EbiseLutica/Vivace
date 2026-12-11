@@ -117,8 +117,10 @@ public sealed class EventApplier
             new ActionStartedRule(),
             new ActionEndedRule(),
             new OutboundSpeechRule(),
+            new OutboundOperationRule(),
             new OutboundSentRule(),
             new OutboundFailedRule(),
+            new InboxHandledRule(),
             new PostSkippedRule(),
         }.ToImmutableDictionary(rule => rule.EventType, rule => rule, StringComparer.Ordinal);
 }
