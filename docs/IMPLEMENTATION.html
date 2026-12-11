@@ -218,9 +218,9 @@
   <ul class="tasks">
     <li><input type="checkbox" disabled checked>エンジンの時計の待ち（イベントの時刻までの待ちと、<code>RunUntilAsync</code> の最後の時刻までの待ち）を、コマンドで起きるようにする（J-157）。D1 1.4 の手順2と4に合わせ、先頭を取り出す前に待ち、コマンドで起きたら手順1に戻る</li>
     <li><input type="checkbox" disabled checked>コンソールのチャンネルの受け取り：標準入力の行（メンション、DM、フォロー）を、到着のイベントとして投入する。書式はこの PR で決め、<code>vivace run</code> の起動時に出す</li>
-    <li><input type="checkbox" disabled>副行動に「スマホを開く（受信箱を見る）」を足す</li>
-    <li><input type="checkbox" disabled><code>InboxHandler</code> の最小版：Message には返信を、Follow にはフォローバックを返す。結果は <code>inbox.handled</code></li>
-    <li><input type="checkbox" disabled><code>IChannel</code> に返信とフォローを足す</li>
+    <li><input type="checkbox" disabled checked>副行動に「スマホを開く（受信箱を見る）」を足す</li>
+    <li><input type="checkbox" disabled checked><code>InboxHandler</code> の最小版：Message には返信を、Follow にはフォローバックを返す。結果は <code>inbox.handled</code></li>
+    <li><input type="checkbox" disabled checked><code>IChannel</code> に返信とフォローを足す</li>
   </ul>
   <p><strong>範囲外</strong>：Reaction と <code>INotificationRule</code>、文面の校閲、記憶、圏外の扱い、デーモンと管理用 API。</p>
   <p><strong>完了条件</strong>：<code>ScriptedLlm</code> で、投入したメンションに次のスマホを開く機会で返信するシナリオが通る。実行中の投入で、待ちが起きることのテストがある。本物の LLM で話しかけると、いまの行動と矛盾しない返事が来る。</p>
@@ -294,9 +294,9 @@
       <tr><td>送信が遅いと、世界の時間が遅れる</td><td>PR #26 のレビュー</td><td>送信の結果が戻るまでエンジンは次を適用しない（J-176）。実時間と倍速では、送信の遅さがそのまま遅れになる（最長 30 秒の時間切れまで）。仮想の時計のときだけ待ち、ほかは結果を普通の到着として受ける形が考えられる</td><td>M5（Misskey をつなぐとき）</td></tr>
       <tr><td>ハンドラの例外を代わりの出力にするとき、例外を記録していない</td><td>PR #24 のレビュー</td><td>D7 7.1 の通知（ログ）がなく、落ちた原因が運転中に見えない。圏外明けの <code>OnlineAsync</code> の例外も、チャンネルごとに捕まえて捨てている（同じ理由で、ログが入るまでは見えない）</td><td>Core のログを入れるとき</td></tr>
       <tr><td>追いつき中に生まれた未送信の操作が、送られずに残る</td><td>M3 の追いつきの PR</td><td>追いつきの間は配信しない（J-195）ので、その間にできた外向きの操作は、未送信のまま残り、送られない。送信不明の扱いもまだない</td><td>M5（送信不明の扱い）</td></tr>
-      <tr><td>追いつきの間は出力が何も出ず、止まって見える</td><td>M3 の <code>vivace run --db</code> の PR</td><td>追いつきで進めたイベントは購読に流さない（J-193）。起動してから追いつきが終わるまで、流れる出力が出ない。件数は止めたときに出る。追いつきの要約の行（どこまで進めたか）を、起動のときに出す</td><td>M4（コンソールの入力を足すとき）</td></tr>
+      <tr><td>追いつきの間は出力が何も出ず、止まって見える</td><td>M3 の <code>vivace run --db</code> の PR</td><td>追いつきで進めたイベントは購読に流さない（J-193）。起動してから追いつきが終わるまで、流れる出力が出ない。件数は止めたときに出る。起動のときに出る「記録から続ける」の行で、止めていた時間は分かる</td><td>追いつきの間も流れる出力が欲しくなったとき（M5 以降）</td></tr>
       <tr><td>追いつき中は1件ごとにコミットする</td><td>M3 の追いつきの PR</td><td>J-66 は早送りで数百件ごとにまとめるとしているが、いまは1件ごとにコミットする。長く止めた後の起動が遅くなりうる（計測はしていない）</td><td>M5 以降（起動が遅いと感じたら）</td></tr>
-      <tr><td>追いつき中の投稿と配信を止める分岐に、テストがない</td><td>M3 の追いつきの PR のレビュー</td><td>投稿のハンドラが処理中のまま止めて追いつく位置を、テストで作れていない。そのため、追いつき中に効果のハンドラが LLM を呼ばない分岐は、外してもテストが落ちない。追いつき中に配信しない分岐も、いまは外向きの操作ができる経路がないので確かめられない（防御のコードだけ）</td><td>M4（受信箱の返信で外向きの操作が増えるとき）</td></tr>
+      <tr><td>追いつき中に配信しない分岐に、テストがない</td><td>M3 の追いつきの PR のレビュー</td><td>追いつき中に LLM を呼ばない分岐（投稿と受信箱の返信）は、処理中のまま止めて追いつく位置のテストで確かめた。配信しない分岐は、いまは追いつき中に外向きの操作ができる経路がないので確かめられない（防御のコードだけ）</td><td>追いつき中に外向きの操作が作られる経路ができたとき（M5 以降）</td></tr>
       <tr><td>コンソールの入力の読み手が、例外を拾わず、終了後もブロックしたまま残る</td><td>M4 のコンソール入力の PR のレビュー</td><td><code>ConsoleInputReader</code> は別のスレッドで動き、キャンセル以外の例外（エンジンの失敗で <code>InjectAsync</code> が投げるなど）は誰も拾わず、読む側が黙って止まる。<code>run</code> の終了後も <code>ReadLine</code> がブロックしたままだが、プロセスは終われる</td><td>ログを入れるとき（M5 以降）</td></tr>
       <tr><td>D4 4.6 の「<code>RunUntilAsync</code> の外ではロックを取る」が、実装（<code>SemaphoreSlim</code>）と合っていない</td><td>M4 のコンソール入力の PR のレビュー</td><td>この PR より前からのずれ。設計書の文を実装に合わせるか、実装を直す</td><td>次に <code>InjectAsync</code> の周りを触るとき</td></tr>
       <tr><td><code>InjectAsyncTests</code> の <code>WaitForAsync</code> が実時間でポーリングしている</td><td>M4 のコンソール入力の PR のレビュー</td><td>テストの待ちが、<code>Subscribe</code> で待つ形でなく、実時間のポーリング。遅い環境で不安定になりうる</td><td>テストが不安定になったとき</td></tr>
