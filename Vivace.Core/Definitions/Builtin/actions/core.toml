@@ -19,6 +19,7 @@ id = "core.check_inbox"
 display = "スマホを開く（受信箱を見る）"
 description = "スマホを開いて受信箱を見る。話しかけられていれば返事をし、フォローされていればフォローし返す。スマホを開く機会の候補にだけ出る。"
 duration = ["5m", "15m"]
+weight = 0.1
 phone = "open"
 requires.items = ["smartphone"]
 effects.handler = "sns.inbox"

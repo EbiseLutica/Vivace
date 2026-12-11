@@ -117,7 +117,7 @@ public class InboxEffectTests
             await InjectWorldAndMentionAsync(first, ct);
             await RunUntilLlmBlocksAsync(first, opening.AddHours(1), blocking, ct);
             mention = ArrivalSeq(first, InboxKind.Message);
-            Assert.Single(first.Log, entry => entry.Status == EventStatus.Applied && entry.Event.Payload is ActionStartedPayload { ActionId: "core.check_inbox", IsSubAction: true });
+            Assert.Single(first.Log, entry => entry.Status == EventStatus.Applied && entry.Event.Payload is ActionStartedPayload { ActionId: "core.check_inbox" });
             Assert.DoesNotContain(first.Log, entry => entry.Status == EventStatus.Applied && entry.Event.EventType == EventTypes.OutboundSpeech);
         }
 
@@ -200,7 +200,7 @@ public class InboxEffectTests
     private static SimEvent FirstOpening(SimEngine engine) =>
         engine.Log.First(entry => entry.Status == EventStatus.Applied
             && entry.Event.PersonaId == new PersonaId("taro")
-            && entry.Event.Payload is ActionStartedPayload { IsSubAction: true, ActionId: "core.check_inbox" }).Event;
+            && entry.Event.Payload is ActionStartedPayload { ActionId: "core.check_inbox" }).Event;
 
     /// <summary>適用の記録から、指定の大分類の到着（通知）の連番。</summary>
     private static long ArrivalSeq(SimEngine engine, InboxKind kind) =>

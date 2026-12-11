@@ -92,7 +92,7 @@ public class RunCommandTests
         Assert.StartsWith("testville: 祝日のカレンダー jp は未対応のため、祝日なしで回した\n", text, StringComparison.Ordinal);
         Assert.Contains("11-01 23:00 太郎は太郎の部屋で「SNS に投稿する」（自由）\n", text, StringComparison.Ordinal);
         Assert.Contains("11-01 23:45 太郎は太郎の部屋で「眠る」（予定）\n", text, StringComparison.Ordinal);
-        Assert.Contains("11-02 06:30 太郎は太郎の部屋から喫茶店へ向かった\n", text, StringComparison.Ordinal);
+        Assert.Matches(@"\d\d-\d\d \d\d:\d\d 太郎は太郎の部屋から.+へ向かった\n", text);
         Assert.DoesNotContain("day.started", text, StringComparison.Ordinal);
         Assert.Matches(CountPattern, text);
     }

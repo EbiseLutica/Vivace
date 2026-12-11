@@ -109,7 +109,7 @@ public sealed class UtilityDecider : IDecider
             entries.Add((option, duration > remaining ? remaining : duration));
         }
 
-        var weights = PhoneWeights(entries, context.CatchingUp, context.State, persona, personaDef, now).Append(1.0).ToArray();
+        var weights = WeightsFor(entries, context.CatchingUp, context.State, persona, personaDef, now).Append(1.0).ToArray();
         entries.Add((new Option(Idle, here, 0, 1.0, null, TimeSpan.Zero), TimeSpan.Zero));
         var chosen = entries[Pick(weights, random)];
         var draws = new RngDraws(persona.Id.Value, "decide", from, random.Position);
@@ -175,7 +175,7 @@ public sealed class UtilityDecider : IDecider
         options.Add(new Option(GoToNext, go.Place, go.Minutes, goPreference, goAction, go.Wait));
         foreach (var action in defs.Actions.Values.OrderBy(a => a.Id, StringComparer.Ordinal))
         {
-            if (action.ScheduleOnly || action.Id == GoToNext || action.Effects.Handler == InboxHandler.Name || action.Duration is null || !ActionRules.IsUsable(personaDef, action.Id) || !ActionRules.HasChannelFor(personaDef, action))
+            if (action.ScheduleOnly || action.Id == GoToNext || action.Duration is null || !ActionRules.IsUsable(personaDef, action.Id) || !ActionRules.HasChannelFor(personaDef, action))
             {
                 continue;
             }
@@ -250,32 +250,8 @@ public sealed class UtilityDecider : IDecider
     }
 
     /// <summary>
-    /// スマホを開く機会の候補の重み。受信箱を見る行動は、base × 好み × (1 + 0.5 × min(未読の数, 4))（通知のバッジに気づく）。
-    /// 投稿は、決定の重み（<see cref="WeightsFor"/>）と同じ。追いつきの最中は、両方とも 0 にする。
-    /// </summary>
-    /// <param name="entries">候補と所要時間。</param>
-    /// <param name="catchingUp">追いつきの最中か。</param>
-    /// <param name="state">全体の状態。</param>
-    /// <param name="persona">ペルソナ。</param>
-    /// <param name="personaDef">ペルソナの定義。</param>
-    /// <param name="now">決定タイミングの時刻。</param>
-    private static double[] PhoneWeights(List<(Option Option, TimeSpan Duration)> entries, bool catchingUp, SimState state, PersonaState persona, PersonaDef personaDef, DateTimeOffset now)
-    {
-        var weights = WeightsFor(entries, catchingUp, state, persona, personaDef, now);
-        for (var i = 0; i < entries.Count; i++)
-        {
-            if (entries[i].Option.Action is { Effects.Handler: InboxHandler.Name } action)
-            {
-                var unread = Math.Min(persona.Inbox.Count, 4);
-                weights[i] = catchingUp ? 0 : action.Weight * entries[i].Option.Preference * (1 + 0.5 * unread);
-            }
-        }
-
-        return weights;
-    }
-
-    /// <summary>
-    /// 候補の重み。追いつきの最中は、SNS の行動（投稿）の重みを 0 にして、候補から外す。乱数は、外す前と同じ数だけ引かれたままになる（止めずに回したときの決定と揃えるため）。
+    /// 候補の重み。受信箱を見る行動は、式の重みに 1 + 0.5 × min(未読の数, 4) を掛ける（通知のバッジに気づく）。
+    /// 追いつきの最中は、SNS の行動（投稿）と受信箱を見る行動の重みを 0 にして、候補から外す。乱数は、外す前と同じ数だけ引かれたままになる（止めずに回したときの決定と揃えるため）。
     /// </summary>
     /// <param name="entries">候補と所要時間。</param>
     /// <param name="catchingUp">追いつきの最中か。</param>
@@ -286,14 +262,17 @@ public sealed class UtilityDecider : IDecider
     private static double[] WeightsFor(List<(Option Option, TimeSpan Duration)> entries, bool catchingUp, SimState state, PersonaState persona, PersonaDef personaDef, DateTimeOffset now)
     {
         var weights = WeightsOf(entries, state, persona, personaDef, now);
-        if (catchingUp)
+        var unread = Math.Min(persona.Inbox.Count, 4);
+        for (var i = 0; i < entries.Count; i++)
         {
-            for (var i = 0; i < entries.Count; i++)
+            var handler = entries[i].Option.Action?.Effects.Handler;
+            if (catchingUp && handler is SnsPostHandler.Name or InboxHandler.Name)
             {
-                if (entries[i].Option.Action?.Effects.Handler == SnsPostHandler.Name)
-                {
-                    weights[i] = 0;
-                }
+                weights[i] = 0;
+            }
+            else if (handler == InboxHandler.Name)
+            {
+                weights[i] *= 1 + 0.5 * unread;
             }
         }
 
