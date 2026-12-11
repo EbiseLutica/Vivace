@@ -55,6 +55,22 @@ public class SnsPostHandlerTests
         Assert.Equal(EventTypes.OutboundSpeech, draft.EventType);
     }
 
+    /// <summary>
+    /// DM への返信の本文は、独り言の直近の投稿に入らない（返信は投稿の記録に入らない。VISION 10章）。
+    /// </summary>
+    [Fact]
+    public async Task RequestDoesNotCarryReplyBodyAfterADm()
+    {
+        var state = Fixture.Apply(Fixture.WithTaro(), Fixture.Event(9, Fixture.Now, EventTypes.OutboundSpeech,
+            new OutboundSpeechPayload("console", OutboundSpeechPayload.OutboundPostKind.Reply, "DMへの返事の本文", null, Audience.Dm, [], default, null),
+            Fixture.Taro)).State;
+
+        var message = await UserMessageOf(state);
+
+        Assert.DoesNotContain("DMへの返事の本文", message, StringComparison.Ordinal);
+        Assert.Contains("- まだない", message, StringComparison.Ordinal);
+    }
+
     /// <summary>直近の投稿がないときは「- まだない」と書く。</summary>
     [Fact]
     public async Task RequestSaysNoRecentPostsYet()

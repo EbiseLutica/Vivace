@@ -68,11 +68,27 @@ public class PostingRulesTests
         Assert.Equal("ペルソナがない", skipped.Reason);
     }
 
+    /// <summary>
+    /// 返信の発話は、投稿の記録（最後の投稿の時刻も、直近の投稿も）を変えない。返信は頻度制限の枠の外（VISION 10章）。外向きの操作は作る。
+    /// </summary>
+    [Fact]
+    public void ReplyDoesNotUpdatePostingAtAll()
+    {
+        var at = Fixture.Now.AddMinutes(5);
+        var result = Fixture.Apply(Fixture.WithTaro(), Speech(10, at, "そうだね", OutboundSpeechPayload.OutboundPostKind.Reply));
+
+        Assert.Equal(EventStatus.Applied, result.Status);
+        var persona = result.State.Personas[Fixture.Taro];
+        Assert.Null(persona.Posting.LastPostAt);
+        Assert.Empty(persona.Posting.Recent);
+        Assert.Single(persona.Outbound);
+    }
+
     /// <summary>投稿の発話を作る。送信の中身は空でよい（Apply は本文と時刻だけを見る）。</summary>
-    private static SimEvent Speech(long seq, DateTimeOffset at, string body, PersonaId? persona = null) =>
+    private static SimEvent Speech(long seq, DateTimeOffset at, string body, OutboundSpeechPayload.OutboundPostKind kind = OutboundSpeechPayload.OutboundPostKind.Post, PersonaId? persona = null) =>
         Fixture.Event(seq, at, EventTypes.OutboundSpeech, new OutboundSpeechPayload(
             "console",
-            OutboundSpeechPayload.OutboundPostKind.Post,
+            kind,
             body,
             null,
             Audience.Public,
